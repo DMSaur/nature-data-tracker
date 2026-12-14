@@ -1,0 +1,10 @@
+# 本地状态与缓存，不入库
+data/tracker.sqlite
+data/tracker.sqlite-shm
+data/tracker.sqlite-wal
+cache/
+logs/
+__pycache__/
+.env
+.DS_Store
+nohup.out

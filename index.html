@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公开数据追踪：Nature 与 Scientific Data</title>
+<style>
+  /* 设计令牌：PIIE 编辑风的配色与字体。次要文字与链接色按对比度 ≥ 4.5:1 做了校正。 */
+  :root{
+    --paper:#F2F1EE; --card:#FFFFFF;
+    --ink:#25313D; --navy:#172A3A;
+    --blue:#407CA7; --blue-mid:#30536E; --blue-light:#78A3BF; --blue-pale:#B6CCDC; --blue-wash:#E3EBF1;
+    --pink:#B7004F; --danger:#8C2E0B;
+    --grey60:#5A5F64; --grey20:#D8D6D0; --grey10:#E9E7E2;
+    --ok-bg:#DCE9DF; --ok:#2E6B4E; --mut-bg:#E9E7E2; --mut:#5C6063;
+    --serif:Georgia,"Times New Roman","Songti SC","Source Han Serif SC",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  [hidden]{display:none !important;}
+  html{scroll-behavior:smooth;}
+  body{background:var(--paper); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.6;
+    -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1480px; margin:0 auto; padding:0 28px;}
+  .num{font-variant-numeric:tabular-nums;}
+  a{color:var(--blue-mid);}
+  .sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
+  .skip{position:absolute; left:8px; top:-48px; background:var(--navy); color:#fff; padding:8px 12px; z-index:100;}
+  .skip:focus{top:8px;}
+  :focus-visible{outline:2px solid var(--blue-mid); outline-offset:2px;}
+  .muted{color:var(--grey60);}
+  .small{font-size:12px;}
+
+  /* 顶部：名称、范围、更新时间 */
+  header.top{padding:22px 0 12px; border-bottom:2px solid var(--navy);}
+  .top-row{display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 20px;}
+  h1{font-family:var(--serif); font-size:20px; font-weight:700; color:var(--navy);}
+  .scope{color:var(--grey60);}
+  .asof{margin-left:auto; color:var(--grey60); font-size:12.5px;}
+  .facts{display:flex; flex-wrap:wrap; gap:6px 28px; margin-top:12px;}
+  .facts div{display:flex; align-items:baseline; gap:6px;}
+  .facts dt{color:var(--grey60); font-size:12.5px;}
+  .facts dd{font-family:var(--serif); font-size:16px; color:var(--navy);}
+  .facts dd .ref{font-family:var(--sans); font-size:12px; color:var(--grey60); margin-left:3px;}
+  .updateline{margin-top:8px; display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px;}
+  .updateline b{font-family:var(--serif); color:var(--navy);}
+
+  /* 标签页（吸顶） */
+  .stickybar{position:sticky; top:0; z-index:20; background:var(--paper); border-bottom:2px solid var(--grey20);}
+  .tabs{display:flex; align-items:center;}
+  .tab{padding:10px 18px; font-size:14px; color:var(--grey60); cursor:pointer; border:none; background:none;
+    position:relative; font-family:inherit; margin-bottom:-2px;}
+  .tab[aria-selected="true"]{color:var(--navy); font-weight:600;}
+  .tab[aria-selected="true"]::after{content:""; position:absolute; left:0; right:0; bottom:-2px; height:3px; background:var(--pink);}
+  .tab:hover{color:var(--navy);}
+  .btn.filters-toggle{display:none; margin-right:4px;}
+
+  /* 布局：左侧筛选栏 + 主区域 */
+  .layout{display:grid; grid-template-columns:300px minmax(0,1fr); gap:32px; margin-top:var(--s4); align-items:start;}
+  aside.filters{position:sticky; top:52px; max-height:calc(100vh - 64px); overflow:auto; padding-right:4px;}
+  main{min-width:0;}
+  section[role="tabpanel"]{scroll-margin-top:56px;}
+  .fg{margin-bottom:var(--s4); border:none;}
+  .fg > legend, .fg > .fg-label{font-size:12.5px; font-weight:600; color:var(--grey60); margin-bottom:6px; padding:0;}
+
+  .search{position:relative;}
+  .search input{width:100%; border:1px solid var(--grey20); background:var(--card); border-radius:3px;
+    padding:7px 60px 7px 10px; font-size:16px; outline:none; color:var(--ink); font-family:inherit;}
+  .search input:focus{border-color:var(--blue-mid);}
+  .search kbd{position:absolute; right:36px; top:50%; transform:translateY(-50%); font-size:12px; color:var(--grey60);
+    border:1px solid var(--grey20); border-radius:3px; padding:0 5px; background:var(--paper); font-family:inherit;}
+  .sclear{position:absolute; right:6px; top:50%; transform:translateY(-50%); border:none; background:none; color:var(--grey60);
+    cursor:pointer; font-size:16px; width:26px; height:26px; line-height:1; font-family:inherit;}
+  .search-note{font-size:12px; color:var(--grey60); margin-top:6px;}
+  .linkbtn{border:none; background:none; color:var(--blue-mid); cursor:pointer; font:inherit; padding:0; text-decoration:underline; text-underline-offset:2px;}
+
+  .chips{display:flex; flex-wrap:wrap; gap:6px;}
+  .chip{display:inline-flex; align-items:baseline; gap:5px; border:1px solid var(--grey20); border-radius:14px;
+    padding:3px 11px; font-size:12.5px; cursor:pointer; user-select:none; background:transparent; color:var(--ink);
+    font-family:inherit; line-height:1.5; transition:background-color .15s, border-color .15s, color .15s;}
+  .chip:hover{border-color:var(--blue-mid);}
+  .chip[aria-pressed="true"]{border-color:var(--blue-mid); background:var(--card); color:var(--navy); font-weight:600;
+    box-shadow:inset 0 -2px 0 var(--blue-mid);}
+  .chip .n{color:var(--grey60); font-size:12px;}
+  .chip[aria-pressed="true"] .n{color:var(--blue-mid);}
+  .checks{display:grid; gap:4px;}
+  .checks label{display:flex; align-items:center; gap:8px; cursor:pointer; padding:3px 0;}
+  .checks input{width:16px; height:16px; accent-color:var(--blue-mid);}
+  details.more{border-top:1px solid var(--grey10); padding-top:10px;}
+  details.more > summary{cursor:pointer; font-size:12.5px; font-weight:600; color:var(--grey60); list-style:none; display:flex; justify-content:space-between;}
+  details.more > summary::-webkit-details-marker{display:none;}
+  details.more > summary::after{content:"展开"; color:var(--blue-mid);}
+  details.more[open] > summary::after{content:"收起";}
+  details.more .chips{margin-top:8px;}
+  .clear{margin-top:var(--s2);}
+
+  .btn{display:inline-flex; align-items:center; gap:6px; background:var(--navy); color:#fff; border:none; border-radius:2px;
+    padding:7px 14px; font-size:13px; font-weight:600; cursor:pointer; font-family:inherit; transition:background-color .15s;}
+  .btn:hover{background:var(--pink);}
+  .btn-ghost{background:transparent; color:var(--navy); border:1px solid var(--grey20);}
+  .btn-ghost:hover{background:var(--card); color:var(--navy); border-color:var(--blue-mid);}
+  .btn-sm{padding:4px 10px; font-size:12.5px;}
+
+  /* 结果行与排序 */
+  .resultbar{display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-bottom:var(--s3); min-height:32px;}
+  .result{font-size:14px;}
+  .result b{font-family:var(--serif); color:var(--navy); font-size:16px; font-weight:700;}
+  .result .scope-note{color:var(--grey60); font-size:12px;}
+  .resultbar .right{margin-left:auto; display:flex; align-items:center; gap:8px;}
+  .resultbar label{font-size:12.5px; color:var(--grey60);}
+  select{font:inherit; font-size:13px; color:var(--ink); background:var(--card); border:1px solid var(--grey20);
+    border-radius:3px; padding:5px 26px 5px 8px; appearance:none;
+    background-image:linear-gradient(45deg, transparent 50%, var(--grey60) 50%), linear-gradient(135deg, var(--grey60) 50%, transparent 50%);
+    background-position:calc(100% - 14px) 55%, calc(100% - 9px) 55%; background-size:5px 5px, 5px 5px; background-repeat:no-repeat;}
+  .loading{color:var(--grey60); font-size:13px; padding:6px 0;}
+  .empty{background:var(--card); border:1px solid var(--grey20); border-left:3px solid var(--blue); padding:18px 20px; margin:var(--s2) 0;}
+  .empty p{margin-bottom:10px;}
+  .error{background:var(--card); border:1px solid var(--danger); border-left:3px solid var(--danger); padding:16px 20px; margin:var(--s4) 0; max-width:72ch;}
+  .error code{font-family:ui-monospace,Menlo,monospace; font-size:13px; background:var(--grey10); padding:1px 5px; border-radius:3px;}
+
+  /* 三线表 */
+  .tblwrap{overflow-x:auto;}
+  table.tbl{width:100%; border-collapse:collapse; font-size:13.5px; table-layout:fixed; border-top:1.5px solid var(--navy); border-bottom:1.5px solid var(--navy);}
+  table.tbl td{overflow-wrap:anywhere;}
+  table.tbl th{font-size:12px; color:var(--grey60); text-align:left; font-weight:600; border-bottom:1px solid var(--grey20);
+    padding:8px 10px; white-space:nowrap; vertical-align:bottom;}
+  table.tbl th button{font:inherit; color:inherit; background:none; border:none; cursor:pointer; padding:0; text-align:left; font-weight:600;}
+  table.tbl th button:hover{color:var(--navy);}
+  table.tbl th[aria-sort] button{color:var(--navy);}
+  th[aria-sort] button::after{content:""; display:inline-block; width:0; height:0; margin-left:5px; border-left:4px solid transparent; border-right:4px solid transparent;}
+  th[aria-sort="descending"] button::after{border-bottom:5px solid var(--navy);}
+  th[aria-sort="ascending"] button::after{border-top:5px solid var(--navy);}
+  table.tbl td{border-bottom:1px solid var(--grey10); padding:9px 10px; vertical-align:top;}
+  tr.row{cursor:pointer;}
+  tr.row:hover{background:var(--card);}
+  tr.row.open{background:var(--card); border-bottom-color:transparent;}
+  td.c-date, th.c-date{width:92px; white-space:nowrap;}
+  td.c-j, th.c-j{width:68px; white-space:nowrap;}
+  td.c-ds, th.c-ds{width:150px;}
+  td.c-oa, th.c-oa{width:68px;}
+  td.c-fav, th.c-fav{width:34px; padding-right:2px;}
+  td.c-repo, th.c-repo{width:124px;}
+  td.c-year, th.c-year{width:56px; white-space:nowrap;}
+  td.c-disc, th.c-disc{width:138px;}
+  td.c-type, th.c-type{width:134px;}
+  td.c-dsname, th.c-dsname{width:31%;}
+  .t{font-family:var(--serif); font-size:15px; font-weight:600; line-height:1.45; color:var(--navy); text-decoration:none; max-width:76ch; display:block;}
+  .t:hover{text-decoration:underline; text-underline-offset:3px;}
+  .authors{color:var(--grey60); font-size:12.5px; margin-top:2px; max-width:80ch;}
+  .authors .type{white-space:nowrap;}
+  .ident{font-size:12.5px; word-break:break-all; max-width:40ch;}
+  .tag{display:inline-block; font-size:12px; padding:0 7px; border-radius:10px; background:var(--blue-wash); color:var(--blue-mid); margin:0 4px 3px 0; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom;}
+  .pill{display:inline-block; font-size:12px; padding:0 8px; border-radius:10px; white-space:nowrap; vertical-align:middle;}
+  .pill-new{background:var(--blue); color:#fff; margin-left:6px;}
+  .pill-ok{background:var(--ok-bg); color:var(--ok);}
+  .pill-mut{background:var(--mut-bg); color:var(--mut);}
+  .pill-unk{background:var(--card); border:1px dashed var(--grey20); color:var(--mut);}
+  .ds-n{font-family:var(--serif); font-weight:700; color:var(--navy);}
+  .repos{display:block; color:var(--grey60); font-size:12px;}
+  .none{color:var(--grey60);}
+  .dash{color:var(--grey20);}
+  .expand{font:inherit; font-size:12px; color:var(--blue-mid); background:none; border:none; cursor:pointer; padding:0; margin-top:4px;}
+  .fav{font-size:16px; line-height:1; width:30px; height:30px; border:none; background:none; color:var(--blue-light); cursor:pointer;}
+  .fav[aria-pressed="true"]{color:var(--pink);}
+  .fav:hover{color:var(--blue-mid);}
+  .fav:hover[aria-pressed="true"], .fav[aria-pressed="true"]{color:var(--pink);}
+  tr.detail > td{padding:0; background:var(--card); border-bottom:1px solid var(--grey10);}
+  .detail-inner{border-left:3px solid var(--blue); padding:12px 16px 12px 18px; margin:0 0 10px 10px; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:20px;}
+  .detail-inner h3{font-size:12.5px; color:var(--grey60); font-weight:600; margin-bottom:4px; font-family:var(--sans);}
+  .detail-inner p{max-width:80ch;}
+  .abstract[aria-expanded="false"]{display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; cursor:pointer;}
+  .dslist{list-style:none;}
+  .dslist li{margin-bottom:6px; max-width:72ch; word-break:break-word;}
+  .dslist .repo{font-size:11.5px; padding:0 7px; border-radius:10px; background:var(--blue-wash); color:var(--blue-mid); margin-right:6px;}
+  .actions{grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; border-top:1px solid var(--grey10); padding-top:10px;}
+  .actions .lbl{font-size:12.5px; color:var(--grey60);}
+  .actions select{font-size:12.5px; max-width:190px;}
+
+  /* 分页 */
+  .pager{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:var(--s3); color:var(--grey60); font-size:13px;}
+  .pager .right{margin-left:auto; display:flex; align-items:center; gap:8px;}
+  .pg{min-width:32px; height:30px; border:1px solid var(--grey20); background:transparent; color:var(--ink); border-radius:3px; cursor:pointer; font:inherit; font-size:12.5px; padding:0 8px;}
+  .pg[aria-current="page"]{background:var(--navy); color:#fff; border-color:var(--navy);}
+  .pg:disabled{opacity:.4; cursor:default;}
+
+  /* 总览 */
+  .verdict{font-family:var(--serif); font-size:20px; line-height:1.5; color:var(--navy); max-width:90ch; margin-bottom:6px;}
+  .verdict-scope{font-size:12.5px; color:var(--grey60); margin-bottom:var(--s4);}
+  .block{margin-top:var(--s5);}
+  .block > h2{font-family:var(--serif); font-size:17px; font-weight:700; color:var(--navy); border-bottom:1px solid var(--grey20); padding-bottom:6px; margin-bottom:10px;}
+  .block > h2 .sub{font-family:var(--sans); font-size:13px; font-weight:400; color:var(--grey60); margin-left:10px;}
+  .chart{width:100%;}
+  .chart svg{display:block; width:100%; height:auto; overflow:visible;}
+  .chart text{font-family:var(--sans); fill:var(--grey60); font-size:12px;}
+  .chart text.val{font-family:var(--serif); fill:var(--navy); font-size:12.5px; font-weight:700;}
+  .chart text.lab{fill:var(--ink);}
+  .chart text.panel{font-family:var(--serif); fill:var(--navy); font-size:14px; font-weight:700;}
+  .chart .grid{stroke:var(--grey10); stroke-width:1;}
+  .chart .axis{stroke:var(--grey20); stroke-width:1;}
+  .chart .with{fill:var(--blue);}
+  .chart .without{fill:var(--blue-pale);}
+  .chart .with,.chart .without{transition:filter .15s;}
+  .chart .with:hover,.chart .without:hover{filter:brightness(1.12);}
+  .legend{display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; color:var(--grey60); margin:4px 0 8px;}
+  .sw{display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:6px; vertical-align:-1px;}
+  .src{font-size:12px; color:var(--grey60); margin-top:6px;}
+  table.matrix{width:100%; border-collapse:collapse; font-size:13px; border-top:1.5px solid var(--navy); border-bottom:1.5px solid var(--navy);}
+  table.matrix th{font-size:12px; color:var(--grey60); font-weight:600; text-align:right; padding:7px 8px; border-bottom:1px solid var(--grey20); white-space:nowrap;}
+  table.matrix th:first-child, table.matrix td:first-child{text-align:left;}
+  table.matrix td{padding:5px 8px; border-bottom:1px solid var(--grey10); text-align:right; font-variant-numeric:tabular-nums;}
+  table.matrix td:first-child{padding:0;}
+  table.matrix td.cat button{font:inherit; color:var(--blue-mid); background:none; border:none; cursor:pointer; padding:5px 8px 5px 0; text-align:left;}
+  table.matrix td.cat button:hover{text-decoration:underline; text-underline-offset:3px;}
+  table.matrix td.share{color:var(--grey60);}
+  .hm{background:rgba(64,124,167,.16);}
+
+  /* 说明 */
+  .about{max-width:80ch;}
+  .about h2{font-family:var(--serif); font-size:17px; font-weight:700; color:var(--navy); margin:var(--s5) 0 var(--s2); border-bottom:1px solid var(--grey20); padding-bottom:6px;}
+  .about p, .about li{max-width:80ch;}
+  .about ul{padding-left:20px;}
+  .about li{margin:4px 0;}
+  .about dl{display:grid; grid-template-columns:max-content 1fr; gap:6px 16px;}
+  .about dt{color:var(--grey60);}
+  .about code{font-family:ui-monospace,Menlo,monospace; font-size:12.5px; background:var(--grey10); padding:1px 5px; border-radius:3px;}
+
+  @keyframes reveal{from{opacity:0;} to{opacity:1;}}
+  .reveal{animation:reveal .25s ease-out both; animation-delay:calc(var(--i, 0) * 18ms);}
+  @media (prefers-reduced-motion: reduce){ *{animation:none !important; transition:none !important;} html{scroll-behavior:auto;} }
+  @media (pointer: coarse){ .chip, .btn, .pg, .fav, .expand, .tab{min-height:44px;} }
+
+  @media (max-width:1359px){
+    .c-type{display:none;}
+    .detail-inner{grid-template-columns:repeat(2, minmax(0,1fr));}
+  }
+  @media (max-width:959px){
+    .layout{grid-template-columns:1fr; gap:var(--s3);}
+    aside.filters{position:static; max-height:none; overflow:visible; background:var(--card); border:1px solid var(--grey20); padding:14px 16px;}
+    .btn.filters-toggle{display:inline-flex; margin-left:auto;}
+  }
+  @media (max-width:759px){
+    .wrap{padding:0 14px;}
+    .asof{margin-left:0;}
+    .tblwrap{overflow:visible;}
+    table.tbl, table.tbl tbody, table.tbl tr, table.tbl td{display:block;}
+    table.tbl thead{display:none;}
+    table.tbl tr.row{display:grid; grid-template-columns:1fr auto; padding:10px 0; border-bottom:1px solid var(--grey20); cursor:pointer;}
+    table.tbl td{border:none; padding:0; width:auto !important;}
+    td.c-date{grid-column:1 / -1; order:-2; color:var(--grey60); font-size:12.5px;}
+    td.c-j{display:none;}
+    td.c-title{grid-column:1; order:0;}
+    td.c-fav{grid-column:2; grid-row:2; order:0; align-self:start;}
+    td.c-disc, td.c-type, td.c-ds, td.c-oa{grid-column:1 / -1; margin-top:4px;}
+    td.c-ds .repos{display:inline; margin-left:6px;}
+    tr.detail > td{border:none;}
+    .detail-inner{grid-template-columns:1fr; margin-left:0;}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+
+<header class="top">
+  <div class="wrap">
+    <div class="top-row">
+      <h1>公开数据追踪</h1>
+      <p class="scope">Nature 研究类文章与 Scientific Data 数据描述文章，<span id="m-since"></span> 年至今</p>
+      <p class="asof">更新于 <time id="m-updated"></time></p>
+    </div>
+    <dl class="facts" id="facts">
+      <div><dt>文章</dt><dd class="num" id="m-articles">—</dd></div>
+      <div><dt>含公开数据集</dt><dd class="num" id="m-withds">—</dd></div>
+      <div><dt>数据集</dt><dd class="num" id="m-datasets">—</dd></div>
+      <div><dt>全文已读</dt><dd class="num" id="m-ft">—</dd></div>
+    </dl>
+    <p class="updateline" id="updateline" hidden>本次更新新增 <b class="num" id="m-new"></b> 篇，其中 <b class="num" id="m-newds"></b> 篇含公开数据集
+      <button class="btn btn-sm" id="btn-new" type="button">只看新增</button></p>
+  </div>
+</header>
+
+<div class="stickybar">
+  <div class="wrap tabs" role="tablist" aria-label="视图">
+    <button class="filters-toggle btn btn-ghost btn-sm" id="filters-toggle" type="button" aria-expanded="true" aria-controls="filters">筛选</button>
+    <button class="tab" role="tab" id="tab-articles" aria-controls="panel-articles" aria-selected="true" type="button">文章</button>
+    <button class="tab" role="tab" id="tab-datasets" aria-controls="panel-datasets" aria-selected="false" tabindex="-1" type="button">数据集</button>
+    <button class="tab" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="false" tabindex="-1" type="button">总览</button>
+    <button class="tab" role="tab" id="tab-about" aria-controls="panel-about" aria-selected="false" tabindex="-1" type="button">说明</button>
+  </div>
+</div>
+
+<div class="layout wrap">
+  <aside class="filters" id="filters" aria-label="筛选">
+    <div class="fg">
+      <div class="fg-label"><label for="q">搜索</label></div>
+      <div class="search">
+        <input id="q" type="search" autocomplete="off" placeholder="标题、摘要、关键词或 DOI">
+        <kbd>/</kbd>
+        <button class="sclear" id="q-clear" type="button" aria-label="清除搜索" hidden>&times;</button>
+      </div>
+      <p class="search-note" id="search-note" hidden>当前只搜索已载入的年份。<button class="linkbtn" id="search-all" type="button">在全部年份中搜索</button></p>
+    </div>
+
+    <fieldset class="fg">
+      <legend>时间</legend>
+      <div class="chips" id="chips-time"></div>
+    </fieldset>
+    <fieldset class="fg">
+      <legend>期刊</legend>
+      <div class="chips" id="chips-journal"></div>
+    </fieldset>
+    <fieldset class="fg">
+      <legend>学科</legend>
+      <div class="chips" id="chips-disc"></div>
+    </fieldset>
+    <fieldset class="fg">
+      <legend>数据类型</legend>
+      <div class="chips" id="chips-dtype"></div>
+    </fieldset>
+    <fieldset class="fg">
+      <legend>只看</legend>
+      <div class="checks" id="checks"></div>
+    </fieldset>
+    <details class="fg more" id="more">
+      <summary>数据仓库 <span class="muted" id="repo-summary"></span></summary>
+      <div class="chips" id="chips-repo"></div>
+    </details>
+    <button class="btn btn-ghost clear" id="clear" type="button" hidden>清除筛选</button>
+  </aside>
+
+  <main id="main">
+    <p class="loading" id="loading" role="status" hidden></p>
+
+    <section id="panel-articles" role="tabpanel" aria-labelledby="tab-articles">
+      <div class="resultbar">
+        <p class="result" id="result-articles" aria-live="polite"></p>
+        <div class="right">
+          <label for="sort-articles">排序</label>
+          <select id="sort-articles">
+            <option value="date:desc">最新发表</option>
+            <option value="date:asc">最早发表</option>
+            <option value="ds:desc">数据集多的在前</option>
+            <option value="title:asc">按标题</option>
+          </select>
+        </div>
+      </div>
+      <div id="articles-body"></div>
+    </section>
+
+    <section id="panel-datasets" role="tabpanel" aria-labelledby="tab-datasets" hidden>
+      <div class="resultbar">
+        <p class="result" id="result-datasets" aria-live="polite"></p>
+        <div class="right">
+          <label for="sort-datasets">排序</label>
+          <select id="sort-datasets">
+            <option value="date:desc">所属文章最新</option>
+            <option value="date:asc">所属文章最早</option>
+            <option value="repo:asc">按仓库</option>
+          </select>
+        </div>
+      </div>
+      <div id="datasets-body"></div>
+    </section>
+
+    <section id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
+      <p class="verdict" id="verdict"></p>
+      <p class="verdict-scope" id="verdict-scope"></p>
+      <div class="block">
+        <h2>历年文章数与其中含公开数据集的篇数<span class="sub">柱高为文章数，深色为含公开数据集</span></h2>
+        <div class="chart" id="chart-yearly"></div>
+      </div>
+      <div class="block">
+        <h2>数据集最多的仓库<span class="sub">按数据集个数</span></h2>
+        <div class="chart" id="chart-repos"></div>
+      </div>
+      <div class="block">
+        <h2>各学科历年文章数<span class="sub">点学科名查看对应文章</span></h2>
+        <div class="tblwrap" id="matrix-disc"></div>
+      </div>
+      <div class="block">
+        <h2>各数据类型历年文章数<span class="sub">点类型名查看对应文章</span></h2>
+        <div class="tblwrap" id="matrix-dtype"></div>
+      </div>
+    </section>
+
+    <section id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="about" hidden></section>
+  </main>
+</div>
+
+<script src="data/manifest.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var META = window.NDT_META;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function fatal(msg) {
+    var d = document.createElement('div');
+    d.className = 'error';
+    d.setAttribute('role', 'alert');
+    d.innerHTML = msg;
+    $('main').prepend(d);
+  }
+  if (!META) {
+    fatal('<p><b>页面数据尚未生成。</b></p><p>在项目文件夹里运行 <code>python3 fetch.py</code>，完成后再重新打开本页。</p>');
+    return;
+  }
+
+  var C = {};
+  META.cols.forEach(function (c, i) { C[c] = i; });
+  var DISC = {}, DTYPE = {};
+  META.disc.forEach(function (d) { DISC[d.id] = d.name; });
+  META.dtype.forEach(function (d) { DTYPE[d.id] = d.name; });
+  var CODE_J = { n: 'Nature', s: 'Sci Data' };
+  var THIS_YEAR = new Date().getFullYear();
+
+  // ---- 本机保存的状态：收藏与分类纠正（都按 DOI 记录） ----
+  function load(key, fallback) {
+    try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
+  }
+  function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* 本机存储不可用时忽略 */ } }
+  var favs = load('ndt.favs', {});
+  var corr = load('ndt.corr', {});
+
+  // ---- 数据载入（按年，按需） ----
+  var DATA = window.NDT_DATA || {};
+  var loaded = new Set();
+  var missing = new Set();
+  var articles = [];
+
+  function enrich(a) {
+    var doi = a[C.doi];
+    var fix = corr[doi];
+    a._disc = new Set(fix && fix.disc ? fix.disc : a[C.disc]);
+    a._dtype = new Set(fix && fix.dtype ? fix.dtype : a[C.dtype]);
+    a._ds = a[C.ds] || [];
+    a._repos = new Set(a._ds.map(function (d) { return d[0]; }).filter(Boolean));
+    a._year = (a[C.date] || '').slice(0, 4);
+    a._blob = [a[C.title], a[C.abstract], a[C.kw], a[C.authors], doi].concat(
+      a._ds.map(function (d) { return d[0] + ' ' + d[1]; }),
+      Array.from(a._disc).map(function (id) { return DISC[id]; }),
+      Array.from(a._dtype).map(function (id) { return DTYPE[id]; })).join(' ').toLowerCase();
+    return a;
+  }
+  function take(year) {
+    if (loaded.has(year)) return true;
+    // 数据文件会给 window.NDT_DATA 赋值，必须每次从 window 上取，不能用启动时捕获的引用
+    var recs = (window.NDT_DATA || {})[year];
+    if (!recs) return false;
+    for (var i = 0; i < recs.length; i++) articles.push(enrich(recs[i]));
+    loaded.add(year);
+    return true;
+  }
+  function loadYear(year) {
+    return new Promise(function (resolve) {
+      if (loaded.has(year) || missing.has(year)) { resolve(); return; }
+      var s = document.createElement('script');
+      s.src = 'data/' + year + '.js';
+      s.onload = function () { if (!take(year)) missing.add(year); resolve(); };
+      s.onerror = function () { missing.add(year); resolve(); };
+      document.head.appendChild(s);
+    });
+  }
+  var loadingN = 0;
+  function ensureYears(years) {
+    var need = years.filter(function (y) { return !loaded.has(y) && !missing.has(y); });
+    if (!need.length) return Promise.resolve();
+    loadingN++;
+    var el = $('loading');
+    el.hidden = false;
+    el.textContent = '正在载入 ' + (need.length > 1 ? need[0] + '–' + need[need.length - 1] + ' 年' : need[0] + ' 年') + '的数据…';
+    return need.reduce(function (p, y) { return p.then(function () { return loadYear(y); }); }, Promise.resolve())
+      .then(function () { loadingN--; if (loadingN === 0) el.hidden = true; });
+  }
+  function yearsFor(time) {
+    if (time === 'all') return META.years.slice();
+    if (/^\d{4}$/.test(time)) return META.years.filter(function (y) { return y === +time; });
+    var ys = [];
+    if (META.years.indexOf(THIS_YEAR) >= 0) ys.push(THIS_YEAR);
+    if (META.years.indexOf(THIS_YEAR - 1) >= 0) ys.push(THIS_YEAR - 1);
+    return ys;
+  }
+
+  // ---- 页面状态 ----
+  var state = {
+    tab: 'articles', q: '', time: '12m',
+    j: new Set(), d: new Set(), y: new Set(), r: new Set(), f: new Set(),
+    sort: 'date', dir: 'desc', page: 1, pageDs: 1, per: 50, repoLimit: 12, open: new Set()
+  };
+  var HASH_ORDER = ['tab', 'q', 'time', 'j', 'd', 'y', 'r', 'f', 'sort', 'page'];
+
+  function readHash() {
+    if (!location.hash || location.hash.length < 2) return;
+    var p = new URLSearchParams(location.hash.slice(1));
+    if (p.has('tab') && ['articles', 'datasets', 'overview', 'about'].indexOf(p.get('tab')) >= 0) state.tab = p.get('tab');
+    if (p.has('q')) state.q = p.get('q');
+    if (p.has('time')) state.time = p.get('time');
+    ['j', 'd', 'y', 'r', 'f'].forEach(function (k) {
+      state[k] = new Set(p.get(k) ? decodeURIComponent(p.get(k)).split(',').filter(Boolean) : []);
+    });
+    if (p.has('sort')) { var s = p.get('sort').split(':'); state.sort = s[0]; state.dir = s[1] || 'desc'; }
+    if (p.has('page')) state.page = Math.max(1, +p.get('page') || 1);
+  }
+  function writeHash() {
+    var p = new URLSearchParams();
+    if (state.tab !== 'articles') p.set('tab', state.tab);
+    if (state.q) p.set('q', state.q);
+    if (state.time !== '12m') p.set('time', state.time);
+    ['j', 'd', 'y', 'r', 'f'].forEach(function (k) { if (state[k].size) p.set(k, Array.from(state[k]).join(',')); });
+    if (state.sort !== 'date' || state.dir !== 'desc') p.set('sort', state.sort + ':' + state.dir);
+    if (state.page > 1) p.set('page', state.page);
+    var h = p.toString();
+    history.replaceState(null, '', h ? '#' + h : location.pathname + location.search);
+  }
+
+  // ---- 筛选 ----
+  function cutoffs() {
+    var t = new Date();
+    function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+    var d30 = new Date(t); d30.setDate(d30.getDate() - 30);
+    var d12 = new Date(t); d12.setFullYear(d12.getFullYear() - 1);
+    return { d30: iso(d30), d12: iso(d12) };
+  }
+  var CO = cutoffs();
+  var terms = [];
+  function setQuery(q) { state.q = q; terms = q.toLowerCase().split(/\s+/).filter(Boolean); }
+
+  var DIMS = ['time', 'j', 'd', 'y', 'r', 'f', 'q'];
+  function match(a, skip) {
+    if (skip !== 'time' && state.time !== 'all') {
+      if (/^\d{4}$/.test(state.time)) { if (a._year !== state.time) return false; }
+      else { var cut = state.time === '30d' ? CO.d30 : CO.d12; if ((a[C.date] || '') < cut) return false; }
+    }
+    if (skip !== 'j' && state.j.size && !state.j.has(a[C.j])) return false;
+    if (skip !== 'd' && state.d.size && !Array.from(state.d).some(function (x) { return a._disc.has(x); })) return false;
+    if (skip !== 'y' && state.y.size && !Array.from(state.y).some(function (x) { return a._dtype.has(x); })) return false;
+    if (skip !== 'r' && state.r.size && !Array.from(state.r).some(function (x) { return a._repos.has(x); })) return false;
+    if (skip !== 'f') {
+      for (var it = state.f.values(), x = it.next(); !x.done; x = it.next()) {
+        if (x.value === 'ds' && !a._ds.length) return false;
+        if (x.value === 'oa' && a[C.oa] !== 1) return false;
+        if (x.value === 'new' && !a[C.new]) return false;
+        if (x.value === 'fav' && !favs[a[C.doi]]) return false;
+      }
+    }
+    if (skip !== 'q' && terms.length) { for (var i = 0; i < terms.length; i++) if (a._blob.indexOf(terms[i]) < 0) return false; }
+    return true;
+  }
+  function baseSet() {
+    var ys = yearsFor(state.time);
+    return articles.filter(function (a) { return ys.indexOf(+a._year) >= 0; });
+  }
+
+  var view = { all: [], filtered: [], counts: {} };
+  function compute() {
+    var base = baseSet();
+    var filtered = base.filter(function (a) { return match(a, null); });
+    var counts = { d: {}, y: {}, r: {}, j: {}, f: {}, time: {} };
+    function bump(o, k) { o[k] = (o[k] || 0) + 1; }
+    base.forEach(function (a) {
+      if (match(a, 'd')) a._disc.forEach(function (x) { bump(counts.d, x); });
+      if (match(a, 'y')) a._dtype.forEach(function (x) { bump(counts.y, x); });
+      if (match(a, 'r')) a._repos.forEach(function (x) { bump(counts.r, x); });
+      if (match(a, 'j')) bump(counts.j, a[C.j]);
+      if (match(a, 'f')) { if (a._ds.length) bump(counts.f, 'ds'); if (a[C.oa] === 1) bump(counts.f, 'oa'); if (a[C.new]) bump(counts.f, 'new'); if (favs[a[C.doi]]) bump(counts.f, 'fav'); }
+      if (match(a, 'time')) { bump(counts.time, a._year); if ((a[C.date] || '') >= CO.d30) bump(counts.time, '30d'); if ((a[C.date] || '') >= CO.d12) bump(counts.time, '12m'); }
+    });
+    view.all = articles; view.filtered = filtered; view.counts = counts;
+  }
+
+  function fmt(n) { return (n || 0).toLocaleString('zh-CN'); }
+  function pct(a, b) { return b ? Math.round(100 * a / b) : 0; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+
+  // ---- 侧栏 ----
+  function chip(label, n, on, attrs) {
+    return '<button type="button" class="chip" aria-pressed="' + (on ? 'true' : 'false') + '" ' + attrs + '>' + esc(label) +
+      (n == null ? '' : ' <span class="n num">' + fmt(n) + '</span>') + '</button>';
+  }
+  function renderSidebar() {
+    var c = view.counts;
+    var t = $('chips-time');
+    t.innerHTML =
+      chip('近 30 天', c.time['30d'], state.time === '30d', 'data-k="time" data-v="30d"') +
+      chip('近 12 个月', c.time['12m'], state.time === '12m', 'data-k="time" data-v="12m"') +
+      META.years.slice().reverse().map(function (y) { return chip(String(y), loaded.has(y) ? (c.time[y] || 0) : null, state.time === String(y), 'data-k="time" data-v="' + y + '"' + (loaded.has(y) ? '' : ' title="点击载入该年数据"')); }).join('') +
+      chip('全部年份', c.time.all, state.time === 'all', 'data-k="time" data-v="all"');
+    $('chips-journal').innerHTML =
+      chip('全部', null, state.j.size === 0, 'data-k="j" data-v=""') +
+      chip('Nature', c.j.n || 0, state.j.has('n'), 'data-k="j" data-v="n"') +
+      chip('Scientific Data', c.j.s || 0, state.j.has('s'), 'data-k="j" data-v="s"');
+    $('chips-disc').innerHTML =
+      chip('全部', null, state.d.size === 0, 'data-k="d" data-v=""') +
+      META.disc.map(function (d) { return chip(d.name, c.d[d.id] || 0, state.d.has(d.id), 'data-k="d" data-v="' + d.id + '"'); }).join('');
+    $('chips-dtype').innerHTML =
+      chip('全部', null, state.y.size === 0, 'data-k="y" data-v=""') +
+      META.dtype.map(function (d) { return chip(d.name, c.y[d.id] || 0, state.y.has(d.id), 'data-k="y" data-v="' + d.id + '"'); }).join('');
+    var FLAGS = [['ds', '含公开数据集的文章'], ['oa', '开放获取的文章'], ['new', '本次更新新增'], ['fav', '我收藏的']];
+    $('checks').innerHTML = FLAGS.map(function (f) {
+      var cnt = view.filtered.filter(function (a) {
+        return f[0] === 'ds' ? a._ds.length : f[0] === 'oa' ? a[C.oa] === 1 : f[0] === 'new' ? a[C.new] : favs[a[C.doi]];
+      }).length;
+      return '<label><input type="checkbox" data-k="f" data-v="' + f[0] + '"' + (state.f.has(f[0]) ? ' checked' : '') + '> ' + f[1] + ' <span class="muted small num">' + fmt(cnt) + '</span></label>';
+    }).join('');
+    var repos = META.repos.filter(function (r) { return (c.r[r.name] || 0) > 0; });
+    var show = repos.slice(0, state.repoLimit);
+    var more = repos.length - show.length;
+    $('chips-repo').innerHTML =
+      chip('全部', null, state.r.size === 0, 'data-k="r" data-v=""') +
+      show.map(function (r) { return chip(r.name, c.r[r.name], state.r.has(r.name), 'data-k="r" data-v="' + esc(r.name) + '"'); }).join('') +
+      (more > 0 ? '<button type="button" class="chip" id="repo-more">显示更多（' + more + '）</button>' : '');
+    $('repo-summary').textContent = repos.length ? repos.length + ' 个' : '';
+    $('clear').hidden = !isActive();
+    $('search-note').hidden = !(state.q && loaded.size < META.years.length);
+    $('q-clear').hidden = !state.q;
+  }
+  function isActive() {
+    return !!(state.q || state.j.size || state.d.size || state.y.size || state.r.size || state.f.size || state.time !== '12m');
+  }
+  function clearAll() {
+    state.q = ''; setQuery(''); $('q').value = '';
+    ['j', 'd', 'y', 'r', 'f'].forEach(function (k) { state[k].clear(); });
+    state.time = '12m'; state.page = 1; state.pageDs = 1;
+    update();
+  }
+
+  // ---- 文章表 ----
+  function dsCell(a) {
+    if (a._ds.length) {
+      var repos = Array.from(new Set(a._ds.map(function (d) { return d[0]; }).filter(Boolean)));
+      return '<span class="ds-n">' + a._ds.length + '</span> 个<span class="repos">' + esc(repos.slice(0, 3).join('、')) + (repos.length > 3 ? ' 等' : '') + '</span>';
+    }
+    if (a[C.ft] === 1) return '<span class="none">未发现</span>';
+    if (a[C.ft] === 2) return '<span class="none">无开放全文</span>';
+    return '<span class="dash" title="尚未读到全文">—</span>';
+  }
+  function oaPill(v) {
+    return v === 1 ? '<span class="pill pill-ok">开放</span>' : v === 0 ? '<span class="pill pill-mut">需订阅</span>' : '<span class="pill pill-unk">未知</span>';
+  }
+  var revealOn = true;
+  function rowHtml(a, i) {
+    var doi = a[C.doi];
+    var open = state.open.has(doi);
+    var tags = function (set, names) { return Array.from(set).map(function (id) { return '<span class="tag">' + esc(names[id] || id) + '</span>'; }).join(''); };
+    var au = a[C.authors] ? esc(a[C.authors].split('; ').slice(0, 3).join('、')) + (a[C.n] > 3 ? ' 等 ' + a[C.n] + ' 人' : '') : '';
+    return '<tr class="row' + (open ? ' open' : '') + (revealOn && i < 12 ? ' reveal" style="--i:' + i + '"' : '"') + ' data-doi="' + esc(doi) + '">' +
+      '<td class="c-date num">' + esc(a[C.date] || '') + (a[C.new] ? '<span class="pill pill-new">新增</span>' : '') + '</td>' +
+      '<td class="c-j">' + esc(CODE_J[a[C.j]]) + '</td>' +
+      '<td class="c-title"><a class="t" href="https://doi.org/' + esc(doi) + '" target="_blank" rel="noopener">' + esc(a[C.title]) + '</a>' +
+        '<div class="authors">' + au + (au && a[C.type] ? ' ' : '') + '<span class="muted type">（' + esc(a[C.type] || '') + '）</span></div>' +
+        '<button type="button" class="expand" aria-expanded="' + open + '" aria-controls="d-' + esc(doi) + '">' + (open ? '收起' : '摘要、声明与数据集') + '</button></td>' +
+      '<td class="c-disc">' + tags(a._disc, DISC) + '</td>' +
+      '<td class="c-type">' + tags(a._dtype, DTYPE) + '</td>' +
+      '<td class="c-ds">' + dsCell(a) + '</td>' +
+      '<td class="c-oa">' + oaPill(a[C.oa]) + '</td>' +
+      '<td class="c-fav"><button type="button" class="fav" data-act="fav" data-doi="' + esc(doi) + '" aria-pressed="' + !!favs[doi] + '" aria-label="' + (favs[doi] ? '取消收藏' : '收藏') + '" aria-describedby="t-' + esc(doi) + '">' + (favs[doi] ? '★' : '☆') + '</button><span id="t-' + esc(doi) + '" class="sr-only">' + esc(a[C.title]) + '</span></td>' +
+      '</tr>' + (open ? detailHtml(a) : '');
+  }
+  function detailHtml(a) {
+    var doi = a[C.doi];
+    var fix = corr[doi] || {};
+    var opts = function (names, sel) {
+      return '<option value=""></option>' + Object.keys(names).map(function (id) { return '<option value="' + id + '"' + (sel === id ? ' selected' : '') + '>' + esc(names[id]) + '</option>'; }).join('');
+    };
+    var ds = a._ds.length ? '<ul class="dslist">' + a._ds.map(function (d) {
+      var label = d[1] || d[2] || '';
+      return '<li><span class="repo">' + esc(d[0] || '链接') + '</span>' + (d[2] ? '<a href="' + esc(d[2]) + '" target="_blank" rel="noopener">' + esc(label) + '</a>' : esc(label)) + '</li>';
+    }).join('') + '</ul>' : a[C.ft] === 1 ? '<p class="none">读过全文，没有发现存放在公开仓库的数据集。</p>'
+      : a[C.ft] === 2 ? '<p class="none">这篇文章的全文尚未开放，暂时读不到数据可用性声明。</p>'
+      : '<p class="none">尚未读到全文，更新时会自动补齐。</p>';
+    var st = a[C.st] ? '<p>' + esc(a[C.st]) + '</p>'
+      : a[C.ft] === 1 ? '<p class="none">全文中没有单独的数据可用性声明。</p>'
+      : a[C.ft] === 2 ? '<p class="none">这篇文章的全文尚未开放，PubMed Central 里暂时读不到。</p>'
+      : '<p class="none">尚未读到全文，更新时会自动补齐。</p>';
+    return '<tr class="detail" id="d-' + esc(doi) + '" data-doi="' + esc(doi) + '"><td colspan="8"><div class="detail-inner">' +
+      '<section><h3>摘要</h3>' + (a[C.abstract] ? '<p class="abstract" tabindex="0" aria-expanded="false">' + esc(a[C.abstract]) + '</p>' : '<p class="none">暂无摘要。</p>') + '</section>' +
+      '<section><h3>数据可用性声明</h3>' + st + '</section>' +
+      '<section><h3>公开数据</h3>' + ds + '</section>' +
+      '<div class="actions">' +
+        '<button type="button" class="btn btn-sm ' + (favs[doi] ? '' : 'btn-ghost') + '" data-act="fav" data-doi="' + esc(doi) + '">' + (favs[doi] ? '取消收藏' : '收藏') + '</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="copy" data-doi="' + esc(doi) + '">复制 DOI</button>' +
+        '<span class="lbl">纠正分类</span>' +
+        '<label class="sr-only" for="fx-d-' + esc(doi) + '">学科</label><select id="fx-d-' + esc(doi) + '" data-act="disc">' + opts(DISC, (fix.disc && fix.disc[0]) || Array.from(a._disc)[0]) + '</select>' +
+        '<label class="sr-only" for="fx-t-' + esc(doi) + '">数据类型</label><select id="fx-t-' + esc(doi) + '" data-act="dtype">' + opts(DTYPE, (fix.dtype && fix.dtype[0]) || Array.from(a._dtype)[0]) + '</select>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="fix">保存分类</button>' +
+      '</div></div></td></tr>';
+  }
+  function sortList(list, key, dir) {
+    var mul = dir === 'asc' ? 1 : -1;
+    return list.slice().sort(function (a, b) {
+      var va, vb;
+      if (key === 'date') { va = a[C.date] || ''; vb = b[C.date] || ''; }
+      else if (key === 'ds') { va = a._ds.length; vb = b._ds.length; }
+      else if (key === 'title') { va = a[C.title].toLowerCase(); vb = b[C.title].toLowerCase(); }
+      else { va = a[C.j]; vb = b[C.j]; }
+      if (va !== vb) return va < vb ? -mul : mul;
+      return (a[C.date] || '') < (b[C.date] || '') ? 1 : -1;
+    });
+  }
+  function pager(id, total, page, per, unit) {
+    unit = unit || '篇';
+    var pages = Math.max(1, Math.ceil(total / per));
+    var start = total ? (page - 1) * per + 1 : 0, end = Math.min(total, page * per);
+    var nums = [];
+    for (var i = 1; i <= pages; i++) { if (i === 1 || i === pages || Math.abs(i - page) <= 2) nums.push(i); else if (nums[nums.length - 1] !== '…') nums.push('…'); }
+    return '<nav class="pager" aria-label="分页"><span>第 ' + fmt(start) + '–' + fmt(end) + ' ' + unit + '，共 ' + fmt(total) + ' ' + unit + '</span>' +
+      (pages > 1 ? '<button type="button" class="pg" data-nav="' + id + '" data-page="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + '>上一页</button>' +
+        nums.map(function (n) { return n === '…' ? '<span class="muted">…</span>' : '<button type="button" class="pg num"' + (n === page ? ' aria-current="page"' : '') + ' data-nav="' + id + '" data-page="' + n + '">' + n + '</button>'; }).join('') +
+        '<button type="button" class="pg" data-nav="' + id + '" data-page="' + (page + 1) + '"' + (page >= pages ? ' disabled' : '') + '>下一页</button>' : '') +
+      '<span class="right"><label for="per-' + id + '">每页</label><select id="per-' + id + '" data-per="' + id + '"><option value="25"' + (per === 25 ? ' selected' : '') + '>25</option><option value="50"' + (per === 50 ? ' selected' : '') + '>50</option><option value="100"' + (per === 100 ? ' selected' : '') + '>100</option></select></span></nav>';
+  }
+  function renderArticles() {
+    var list = sortList(view.filtered, state.sort, state.dir);
+    var withDs = view.filtered.reduce(function (n, a) { return n + (a._ds.length ? 1 : 0); }, 0);
+    $('result-articles').innerHTML = view.filtered.length
+      ? '符合条件 <b>' + fmt(view.filtered.length) + '</b> 篇文章，其中 <b>' + fmt(withDs) + '</b> 篇含公开数据集' +
+        (state.q && loaded.size < META.years.length ? '<span class="scope-note">（搜索范围为已载入的年份）</span>' : '')
+      : '没有符合条件的文章';
+    var body = $('articles-body');
+    if (!view.filtered.length) {
+      body.innerHTML = '<div class="empty"><p>没有符合条件的文章。可以放宽时间范围，或清除部分筛选。</p><button type="button" class="btn" data-act="clear">清除筛选</button></div>';
+      return;
+    }
+    var pages = Math.max(1, Math.ceil(list.length / state.per));
+    state.page = Math.min(state.page, pages);
+    var slice = list.slice((state.page - 1) * state.per, state.page * state.per);
+    var th = function (key, label, cls) {
+      var on = state.sort === key;
+      return '<th scope="col" class="' + cls + '"' + (on ? ' aria-sort="' + (state.dir === 'asc' ? 'ascending' : 'descending') + '"' : '') + '><button type="button" data-sort="' + key + '">' + label + '</button></th>';
+    };
+    body.innerHTML = '<div class="tblwrap"><table class="tbl"><caption class="sr-only">文章列表</caption><thead><tr>' +
+      th('date', '日期', 'c-date') + '<th scope="col" class="c-j">期刊</th>' + th('title', '标题与作者', 'c-title') +
+      '<th scope="col" class="c-disc">学科</th><th scope="col" class="c-type">数据类型</th>' + th('ds', '数据集', 'c-ds') +
+      '<th scope="col" class="c-oa">开放获取</th><th scope="col" class="c-fav"><span class="sr-only">收藏</span></th></tr></thead><tbody>' +
+      slice.map(rowHtml).join('') + '</tbody></table></div>' +
+      pager('articles', list.length, state.page, state.per);
+    revealOn = false;
+  }
+
+  // ---- 数据集表 ----
+  function datasetRows() {
+    var rows = [];
+    view.filtered.forEach(function (a) {
+      a._ds.forEach(function (d) {
+        if (state.r.size && !state.r.has(d[0])) return;
+        rows.push({ a: a, d: d });
+      });
+    });
+    var mul = state.dir === 'asc' ? 1 : -1;
+    rows.sort(function (x, y) {
+      var va, vb;
+      if (state.sort === 'repo') { va = x.d[0] || ''; vb = y.d[0] || ''; }
+      else { va = x.a[C.date] || ''; vb = y.a[C.date] || ''; }
+      if (va !== vb) return va < vb ? -mul : mul;
+      return (x.a[C.title] || '') < (y.a[C.title] || '') ? -1 : 1;
+    });
+    return rows;
+  }
+  function renderDatasets() {
+    var rows = datasetRows();
+    var nArt = new Set(rows.map(function (r) { return r.a[C.doi]; })).size;
+    $('result-datasets').innerHTML = rows.length
+      ? '符合条件 <b>' + fmt(rows.length) + '</b> 个数据集，来自 <b>' + fmt(nArt) + '</b> 篇文章'
+      : '没有符合条件的数据集';
+    var body = $('datasets-body');
+    if (!rows.length) {
+      body.innerHTML = '<div class="empty"><p>没有符合条件的数据集。可以放宽时间范围，或清除部分筛选。</p><button type="button" class="btn" data-act="clear">清除筛选</button></div>';
+      return;
+    }
+    var pages = Math.max(1, Math.ceil(rows.length / state.per));
+    state.pageDs = Math.min(state.pageDs, pages);
+    var slice = rows.slice((state.pageDs - 1) * state.per, state.pageDs * state.per);
+    var shown = {};
+    body.innerHTML = '<div class="tblwrap"><table class="tbl"><caption class="sr-only">数据集列表</caption><thead><tr>' +
+      '<th scope="col" class="c-dsname">数据集</th><th scope="col" class="c-repo">仓库</th><th scope="col" class="c-year">年份</th><th scope="col">所属文章</th><th scope="col" class="c-j">期刊</th><th scope="col" class="c-disc">学科</th><th scope="col" class="c-type">数据类型</th></tr></thead><tbody>' +
+      slice.map(function (r, i) {
+        var a = r.a, d = r.d, doi = a[C.doi], open = state.open.has(doi) && !shown[doi];
+        shown[doi] = true;
+        var label = d[1] || d[2] || d[0] || '';
+        var tags = function (set, names) { return Array.from(set).map(function (id) { return '<span class="tag">' + esc(names[id] || id) + '</span>'; }).join(''); };
+        return '<tr class="row' + (state.open.has(doi) ? ' open' : '') + (revealOn && i < 12 ? ' reveal" style="--i:' + i + '"' : '"') + ' data-doi="' + esc(doi) + '">' +
+          '<td class="c-dsname">' + (d[2] ? '<a href="' + esc(d[2]) + '" target="_blank" rel="noopener">' + esc(label) + '</a>' : esc(label)) + (d[4] && d[4] !== label && d[4] !== d[2] ? '<div class="ident muted">' + esc(d[4]) + '</div>' : '') + '</td>' +
+          '<td class="c-repo"><span class="tag">' + esc(d[0] || '—') + '</span></td>' +
+          '<td class="c-year num">' + esc(a._year) + '</td>' +
+          '<td class="c-title"><a class="t" href="https://doi.org/' + esc(doi) + '" target="_blank" rel="noopener">' + esc(a[C.title]) + '</a><button type="button" class="expand" aria-expanded="' + open + '" aria-controls="d-' + esc(doi) + '">' + (open ? '收起' : '摘要与声明') + '</button></td>' +
+          '<td class="c-j">' + esc(CODE_J[a[C.j]]) + '</td><td class="c-disc">' + tags(a._disc, DISC) + '</td><td class="c-type">' + tags(a._dtype, DTYPE) + '</td></tr>' +
+          (open ? detailHtml(a).replace('colspan="8"', 'colspan="7"') : '');
+      }).join('') + '</tbody></table></div>' + pager('datasets', rows.length, state.pageDs, state.per, '个');
+    revealOn = false;
+  }
+
+  // ---- 总览 ----
+  var NS = 'http://www.w3.org/2000/svg';
+  function svg(tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function yearsInView() {
+    var ys = {};
+    view.filtered.forEach(function (a) { if (a._year) ys[a._year] = 1; });
+    return Object.keys(ys).sort();
+  }
+  function renderVerdict() {
+    var n = view.filtered.length;
+    var withDs = view.filtered.filter(function (a) { return a._ds.length; }).length;
+    var fromSd = view.filtered.filter(function (a) { return a[C.j] === 's' && a._ds.length; }).length;
+    var dates = view.filtered.map(function (a) { return a[C.date]; }).filter(Boolean).sort();
+    var y0 = dates.length ? dates[0].slice(0, 4) : '', y1 = dates.length ? dates[dates.length - 1].slice(0, 4) : '';
+    var range = y0 ? (y0 === y1 ? y0 + ' 年' : y0 + ' 至 ' + y1 + ' 年') : '';
+    $('verdict').textContent = n
+      ? range + '共 ' + fmt(n) + ' 篇文章，其中 ' + fmt(withDs) + ' 篇（' + pct(withDs, n) + '%）给出可公开获取的数据集' + (withDs ? '，' + pct(fromSd, withDs) + '% 来自 Scientific Data。' : '。')
+      : '当前筛选下没有文章。';
+    var timeName = state.time === '30d' ? '近 30 天' : state.time === '12m' ? '近 12 个月' : state.time === 'all' ? '全部年份' : state.time + ' 年';
+    var other = state.q || state.j.size || state.d.size || state.y.size || state.r.size || state.f.size;
+    $('verdict-scope').textContent = '统计范围：' + timeName + (other ? '，并已应用左侧的其他筛选。' : '，未应用其他筛选。');
+  }
+  function renderYearly() {
+    var el = $('chart-yearly');
+    el.innerHTML = '';
+    var ys = yearsInView();
+    if (!ys.length) { el.innerHTML = '<p class="none">当前筛选下没有文章。</p>'; return; }
+    var stat = { n: {}, s: {} };
+    ['n', 's'].forEach(function (j) { ys.forEach(function (y) { stat[j][y] = { total: 0, with: 0 }; }); });
+    view.filtered.forEach(function (a) { var s = stat[a[C.j]][a._year]; if (s) { s.total++; if (a._ds.length) s.with++; } });
+    var W = Math.max(320, el.clientWidth || 640);
+    var stacked = W < 720;
+    var pw = stacked ? W : Math.floor((W - 40) / 2), H = 230, padL = 44, padB = 28, padT = 26;
+    var maxV = 1;
+    ['n', 's'].forEach(function (j) { ys.forEach(function (y) { maxV = Math.max(maxV, stat[j][y].total); }); });
+    var step = (pw - padL - 10) / ys.length, bw = Math.max(6, Math.min(step * 0.62, 44));
+    var root = svg('svg', { viewBox: '0 0 ' + (stacked ? W : pw * 2 + 40) + ' ' + (H + (stacked ? H : 0)), width: '100%', role: 'img',
+      'aria-labelledby': 'cy-title cy-desc' });
+    root.appendChild(svg('title', { id: 'cy-title' }, '历年文章数与其中含公开数据集的篇数'));
+    root.appendChild(svg('desc', { id: 'cy-desc' }, '两刊各一组柱子，按年份排列。深色部分为含公开数据集的文章数，浅色部分为其余文章数。'));
+    var ticks = [0, Math.round(maxV / 2), maxV];
+    ['n', 's'].forEach(function (j, idx) {
+      var ox = stacked ? 0 : idx * (pw + 40), oy = stacked ? idx * H : 0;
+      var g = svg('g', {});
+      g.appendChild(svg('text', { x: ox + padL, y: oy + 14, class: 'panel' }, (j === 'n' ? 'Nature' : 'Scientific Data') + '（篇）'));
+      ticks.forEach(function (t) {
+        var y = oy + padT + (H - padT - padB) * (1 - t / maxV);
+        g.appendChild(svg('line', { x1: ox + padL, x2: ox + pw - 10, y1: y, y2: y, class: t === 0 ? 'axis' : 'grid' }));
+        g.appendChild(svg('text', { x: ox + padL - 6, y: y + 4, 'text-anchor': 'end', class: 'num' }, fmt(t)));
+      });
+      ys.forEach(function (y, i) {
+        var s = stat[j][y], x = ox + padL + i * step + (step - bw) / 2;
+        var hT = (H - padT - padB) * s.total / maxV, hW = (H - padT - padB) * s.with / maxV;
+        var base = oy + H - padB;
+        var r1 = svg('rect', { x: x, y: base - hT, width: bw, height: hT - hW, class: 'without' });
+        r1.appendChild(svg('title', {}, y + ' 年：未发现公开数据集 ' + fmt(s.total - s.with) + ' 篇'));
+        var r2 = svg('rect', { x: x, y: base - hW, width: bw, height: hW, class: 'with' });
+        r2.appendChild(svg('title', {}, y + ' 年：含公开数据集 ' + fmt(s.with) + ' 篇，共 ' + fmt(s.total) + ' 篇'));
+        g.appendChild(r1); g.appendChild(r2);
+        if (s.total) g.appendChild(svg('text', { x: x + bw / 2, y: base - hT - 4, 'text-anchor': 'middle', class: 'val' }, fmt(s.total)));
+        g.appendChild(svg('text', { x: x + bw / 2, y: base + 16, 'text-anchor': 'middle', class: 'num' }, y + (y === String(THIS_YEAR) ? '*' : '')));
+      });
+      root.appendChild(g);
+    });
+    el.appendChild(root);
+    var legend = document.createElement('div');
+    legend.className = 'legend';
+    legend.innerHTML = '<span><span class="sw" style="background:var(--blue)"></span>含公开数据集</span><span><span class="sw" style="background:var(--blue-pale)"></span>未发现或尚未读到全文</span>' +
+      (ys.indexOf(String(THIS_YEAR)) >= 0 ? '<span>* ' + THIS_YEAR + ' 年为截至更新日</span>' : '');
+    el.appendChild(legend);
+    var src = document.createElement('p'); src.className = 'src';
+    src.textContent = '数据来源：Crossref、Europe PMC、OpenAlex。统计口径：按发表日期；当年数字截至更新日。';
+    el.appendChild(src);
+  }
+  function renderRepos() {
+    var el = $('chart-repos');
+    el.innerHTML = '';
+    var counts = {};
+    view.filtered.forEach(function (a) { a._ds.forEach(function (d) { if (d[0]) counts[d[0]] = (counts[d[0]] || 0) + 1; }); });
+    var rows = Object.keys(counts).map(function (k) { return [k, counts[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
+    if (!rows.length) { el.innerHTML = '<p class="none">当前筛选下没有数据集。</p>'; return; }
+    var show = rows.slice(0, state.repoLimit);
+    var W = Math.max(320, el.clientWidth || 640), labW = Math.min(200, Math.max(90, 12 * Math.max.apply(null, show.map(function (r) { return r[0].length; })) + 10));
+    var H = show.length * 26 + 16, x0 = labW, plotW = W - labW - 64, maxV = show[0][1];
+    var root = svg('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-labelledby': 'cr-title cr-desc' });
+    root.appendChild(svg('title', { id: 'cr-title' }, '数据集最多的仓库'));
+    root.appendChild(svg('desc', { id: 'cr-desc' }, '横向条形图，' + show.map(function (r) { return r[0] + ' ' + r[1] + ' 个'; }).join('，') + '。'));
+    root.appendChild(svg('line', { x1: x0, x2: x0, y1: 4, y2: H - 4, class: 'axis' }));
+    show.forEach(function (r, i) {
+      var y = i * 26 + 8, w = plotW * r[1] / maxV;
+      var rect = svg('rect', { x: x0, y: y, width: w, height: 14, class: 'with' });
+      rect.appendChild(svg('title', {}, r[0] + '：' + fmt(r[1]) + ' 个数据集'));
+      root.appendChild(rect);
+      root.appendChild(svg('text', { x: x0 - 6, y: y + 11, 'text-anchor': 'end', class: 'lab' }, r[0]));
+      root.appendChild(svg('text', { x: x0 + w + 6, y: y + 11, class: 'val' }, fmt(r[1])));
+    });
+    el.appendChild(root);
+    if (rows.length > show.length) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost btn-sm'; b.id = 'repo-more-o';
+      b.textContent = '显示更多（还有 ' + (rows.length - show.length) + ' 个仓库）';
+      el.appendChild(b);
+    }
+    var src = document.createElement('p'); src.className = 'src';
+    src.textContent = '数据来源：Crossref、Europe PMC、OpenAlex。一个数据集被多篇文章引用时分别计数。';
+    el.appendChild(src);
+  }
+  function matrix(kind, names) {
+    var el = $(kind === 'd' ? 'matrix-disc' : 'matrix-dtype');
+    var ys = yearsInView();
+    if (!ys.length) { el.innerHTML = '<p class="none">当前筛选下没有文章。</p>'; return; }
+    var key = kind === 'd' ? '_disc' : '_dtype';
+    var rows = {};
+    view.filtered.forEach(function (a) { a[key].forEach(function (id) { var r = rows[id] = rows[id] || { n: 0, w: 0, y: {} }; r.n++; if (a._ds.length) r.w++; r.y[a._year] = (r.y[a._year] || 0) + 1; }); });
+    var list = Object.keys(rows).sort(function (a, b) { return rows[b].n - rows[a].n; });
+    var maxCell = 1;
+    list.forEach(function (id) { ys.forEach(function (y) { maxCell = Math.max(maxCell, rows[id].y[y] || 0); }); });
+    var html = '<table class="matrix"><caption class="sr-only">' + (kind === 'd' ? '各学科' : '各数据类型') + '历年文章数</caption><thead><tr><th scope="col">' + (kind === 'd' ? '学科' : '数据类型') + '</th>' +
+      ys.map(function (y) { return '<th scope="col">' + y + '</th>'; }).join('') + '<th scope="col">合计</th><th scope="col">含数据集</th></tr></thead><tbody>';
+    list.forEach(function (id) {
+      var r = rows[id];
+      html += '<tr><td class="cat"><button type="button" data-pick="' + kind + '" data-v="' + id + '">' + esc(names[id] || id) + '</button></td>' +
+        ys.map(function (y) { var v = r.y[y] || 0; return '<td' + (v ? ' class="hm" style="background:rgba(64,124,167,' + (0.06 + 0.30 * v / maxCell).toFixed(2) + ')"' : '') + '>' + (v ? fmt(v) : '<span class="dash">—</span>') + '</td>'; }).join('') +
+        '<td><b class="num">' + fmt(r.n) + '</b></td><td class="share num">' + pct(r.w, r.n) + '%</td></tr>';
+    });
+    el.innerHTML = html + '</tbody></table><p class="src">数据来源：Crossref、Europe PMC、OpenAlex。一篇文章可归入最多两个类别，所以各行合计大于文章总数。底色深浅表示同一表内的相对多少。</p>';
+  }
+
+  function renderAbout() {
+    var c = META.counts, bj = META.by_journal;
+    var ftPct = function (k) { return pct(bj[k] && bj[k].ft_read, bj[k] && bj[k].articles); };
+    $('panel-about').innerHTML =
+      '<h2>这个页面收录什么</h2>' +
+      '<dl><dt>期刊</dt><dd>Nature 的研究类文章（Article、Letter、Review 等）和 Scientific Data 的数据描述文章，' + META.years[0] + ' 年至今。不收新闻、社论、更正和撤稿。</dd>' +
+      '<dt>时间口径</dt><dd>按在线发表日期归年。更新于 ' + esc((META.run_at || '').replace('T', ' ').slice(0, 16)) + '，每周一自动更新。</dd>' +
+      '<dt>数据来源</dt><dd>Crossref 提供文章清单与参考文献；Europe PMC（PubMed）提供摘要、主题词和开放全文；OpenAlex 补充开放获取状态与学科字段。</dd></dl>' +
+      '<h2>什么算"含公开数据集"</h2>' +
+      '<p>文章至少有一个数据集链接，且该链接能对上已知的数据仓库（按 DOI 前缀或域名识别，如 Zenodo、Figshare、Dryad、NCBI），或经 OpenAlex 确认为数据集类型。链接来自三处：开放全文里的"Data Records"与数据可用性声明、参考文献里引用的数据集、以及常见的数据库编号。</p>' +
+      '<p>"未发现"表示读过全文但没有找到存放在公开仓库的数据集；"无开放全文"表示 PubMed Central 里暂时读不到全文；"—"表示还没有轮到读取，更新时会自动补齐。</p>' +
+      '<h2>两刊的覆盖情况</h2>' +
+      '<p>Scientific Data 全部开放获取，已读全文 ' + ftPct('s') + '%。Nature 目前只有一部分文章有开放全文，已读 ' + ftPct('n') + '%，其余文章靠参考文献里的数据集引用识别，会漏掉只在正文声明里给出链接的文章。nature.com 不欢迎自动访问，本页不读取它的文章网页。</p>' +
+      '<h2>分类怎么来的</h2>' +
+      '<p>学科（' + META.disc.length + ' 类）和数据类型（' + META.dtype.length + ' 类）是根据标题、摘要、关键词、数据声明和数据集所在仓库自动判断的，一篇文章最多归入两类。判断会有误差；在文章详情里可以纠正，纠正结果保存在本机浏览器里，只影响本页显示，不影响导出表。</p>' +
+      '<h2>导出表</h2>' +
+      '<p><a href="export/articles.csv">export/articles.csv</a> 是文章表（每篇一行，含分类列与是否含数据集），<a href="export/datasets.csv">export/datasets.csv</a> 是数据集表（每个数据集一行，含所属文章）。均为 UTF-8 编码，Excel 可直接打开。</p>' +
+      '<h2>怎么用</h2>' +
+      '<ul><li>左侧筛选可以叠加，点一下只看该类，再点取消；「全部」恢复。</li>' +
+      '<li>默认只载入最近 12 个月。点某个年份或"全部年份"会载入对应数据；搜索默认只搜已载入的年份。</li>' +
+      '<li>点文章一行原地展开摘要、声明与数据集；点标题在原文打开。按 <kbd>/</kbd> 跳到搜索框。</li>' +
+      '<li>筛选状态写在网址里，刷新或收藏网址都能还原。</li></ul>';
+  }
+
+  // ---- 汇总渲染 ----
+  function render() {
+    renderSidebar();
+    if (state.tab === 'articles') renderArticles();
+    else if (state.tab === 'datasets') renderDatasets();
+    else if (state.tab === 'overview') { renderVerdict(); renderYearly(); renderRepos(); matrix('d', DISC); matrix('y', DTYPE); }
+  }
+  function update() {
+    compute();
+    render();
+    writeHash();
+  }
+  function showTab(name) {
+    state.tab = name;
+    ['articles', 'datasets', 'overview', 'about'].forEach(function (t) {
+      var on = t === name;
+      $('tab-' + t).setAttribute('aria-selected', on ? 'true' : 'false');
+      $('tab-' + t).tabIndex = on ? 0 : -1;
+      $('panel-' + t).hidden = !on;
+    });
+    update();
+  }
+
+  // ---- 事件 ----
+  function setDim(k, v) {
+    if (k === 'time') state.time = v;
+    else {
+      var s = state[k];
+      if (v === '') s.clear();
+      else if (s.has(v)) s.delete(v);
+      else s.add(v);
+    }
+    state.page = 1; state.pageDs = 1;
+    ensureYears(yearsFor(state.time)).then(update);
+  }
+  $('filters').addEventListener('click', function (e) {
+    var chip = e.target.closest('.chip');
+    if (chip && chip.dataset.k) { setDim(chip.dataset.k, chip.dataset.v); return; }
+    if (chip && chip.id === 'repo-more') { state.repoLimit += 12; renderSidebar(); if ($('more').open) $('more').open = true; return; }
+    var b = e.target.closest('button');
+    if (b && b.id === 'clear') { clearAll(); return; }
+    if (b && b.id === 'search-all') {
+      state.time = 'all';
+      ensureYears(META.years).then(update);
+    }
+  });
+  $('filters').addEventListener('change', function (e) {
+    var inp = e.target.closest('input[type="checkbox"]');
+    if (inp && inp.dataset.k) {
+      var s = state.f;
+      if (inp.checked) s.add(inp.dataset.v); else s.delete(inp.dataset.v);
+      state.page = 1; state.pageDs = 1; update();
+    }
+  });
+  var qTimer;
+  $('q').addEventListener('input', function (e) {
+    clearTimeout(qTimer);
+    qTimer = setTimeout(function () { setQuery($('q').value.trim()); state.page = 1; state.pageDs = 1; update(); }, 120);
+  });
+  $('q').addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('q').value = ''; setQuery(''); state.page = 1; update(); } });
+  $('q-clear').addEventListener('click', function () { $('q').value = ''; setQuery(''); state.page = 1; $('q').focus(); update(); });
+  $('btn-new').addEventListener('click', function () { state.f.add('new'); state.time = '12m'; state.tab = 'articles'; showTab('articles'); });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase();
+    if (e.key === '/' && tag !== 'input' && tag !== 'select' && tag !== 'textarea') { e.preventDefault(); $('q').focus(); }
+  });
+  document.querySelector('.tabs').addEventListener('click', function (e) {
+    var t = e.target.closest('.tab'); if (t) showTab(t.id.replace('tab-', ''));
+  });
+  document.querySelector('.tabs').addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    var tabs = ['articles', 'datasets', 'overview', 'about'];
+    var i = tabs.indexOf(state.tab) + (e.key === 'ArrowRight' ? 1 : -1);
+    var next = tabs[(i + tabs.length) % tabs.length];
+    showTab(next); $('tab-' + next).focus();
+  });
+  var filtersToggled = false;
+  function syncFilters() {
+    var f = $('filters'), t = $('filters-toggle');
+    if (window.innerWidth > 959) { f.hidden = false; t.setAttribute('aria-expanded', 'true'); filtersToggled = false; }
+    else if (!filtersToggled) { f.hidden = true; t.setAttribute('aria-expanded', 'false'); }
+  }
+  $('filters-toggle').addEventListener('click', function () {
+    var f = $('filters'); f.hidden = !f.hidden;
+    $('filters-toggle').setAttribute('aria-expanded', f.hidden ? 'false' : 'true');
+    filtersToggled = true;
+  });
+  $('sort-articles').addEventListener('change', function (e) { var s = e.target.value.split(':'); state.sort = s[0]; state.dir = s[1]; state.page = 1; update(); });
+  $('sort-datasets').addEventListener('change', function (e) { var s = e.target.value.split(':'); state.sort = s[0]; state.dir = s[1]; state.pageDs = 1; update(); });
+  $('main').addEventListener('change', function (e) {
+    var per = e.target.closest('select[data-per]');
+    if (per) { state.per = +per.value; state.page = 1; state.pageDs = 1; render(); }
+  });
+
+  function findArticle(doi) { for (var i = 0; i < articles.length; i++) if (articles[i][C.doi] === doi) return articles[i]; return null; }
+  function toggleOpen(doi) { if (state.open.has(doi)) state.open.delete(doi); else state.open.add(doi); render(); }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve) {
+      var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.left = '-9999px'; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (err) { /* 复制失败时保持原样 */ }
+      document.body.removeChild(ta); resolve();
+    });
+  }
+
+  $('main').addEventListener('click', function (e) {
+    var nav = e.target.closest('[data-nav]');
+    if (nav && !nav.disabled) { if (nav.dataset.nav === 'articles') state.page = +nav.dataset.page; else state.pageDs = +nav.dataset.page; render(); $('panel-' + (nav.dataset.nav === 'articles' ? 'articles' : 'datasets')).scrollIntoView({ block: 'start' }); return; }
+    var pick = e.target.closest('[data-pick]');
+    if (pick) { state[pick.dataset.pick].clear(); state[pick.dataset.pick].add(pick.dataset.v); state.page = 1; showTab('articles'); return; }
+    if (e.target.closest('#repo-more-o')) { state.repoLimit += 12; render(); return; }
+    var sort = e.target.closest('[data-sort]');
+    if (sort) { var k = sort.dataset.sort; if (state.sort === k) state.dir = state.dir === 'asc' ? 'desc' : 'asc'; else { state.sort = k; state.dir = k === 'title' ? 'asc' : 'desc'; } state.page = 1; render(); return; }
+    var act = e.target.closest('[data-act]');
+    if (act) {
+      var doi = act.dataset.doi;
+      if (act.dataset.act === 'clear') { clearAll(); return; }
+      if (act.dataset.act === 'copy') {
+        copyText(doi).then(function () { act.textContent = '已复制'; setTimeout(function () { act.textContent = '复制 DOI'; }, 1500); });
+        return;
+      }
+      if (act.dataset.act === 'fav') {
+        if (favs[doi]) delete favs[doi]; else favs[doi] = 1;
+        save('ndt.favs', favs); render(); return;
+      }
+      if (act.dataset.act === 'fix') {
+        var art = findArticle(doi), dsel = $('fx-d-' + CSS.escape(doi)).value, tsel = $('fx-t-' + CSS.escape(doi)).value;
+        if (dsel || tsel) {
+          corr[doi] = { disc: dsel ? [dsel] : Array.from(art._disc), dtype: tsel ? [tsel] : Array.from(art._dtype) };
+          save('ndt.corr', corr);
+          enrich(art); act.textContent = '已保存'; setTimeout(function () { act.textContent = '保存分类'; }, 1500);
+        }
+        return;
+      }
+      return;
+    }
+    if (e.target.closest('a')) return;
+    var abs = e.target.closest('.abstract');
+    if (abs) { var ex = abs.getAttribute('aria-expanded') === 'true'; abs.setAttribute('aria-expanded', ex ? 'false' : 'true'); return; }
+    var row = e.target.closest('tr.row');
+    if (row) toggleOpen(row.dataset.doi);
+  });
+  $('main').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var row = e.target.closest('tr.row');
+    if (row && e.target === row) { e.preventDefault(); toggleOpen(row.dataset.doi); }
+  });
+
+  var resizeTimer;
+  window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { syncFilters(); if (state.tab === 'overview') render(); }, 150); });
+  window.addEventListener('hashchange', function () { readHash(); ensureYears(yearsFor(state.time)).then(function () { showTab(state.tab); }); });
+
+  // ---- 顶部数字与启动 ----
+  function fillHeader() {
+    var c = META.counts;
+    $('m-since').textContent = META.years[0];
+    $('m-updated').textContent = (META.built_at || '').replace('T', ' ').slice(0, 16);
+    $('m-articles').textContent = fmt(c.articles);
+    $('m-withds').innerHTML = fmt(c.with_ds) + '<span class="ref">（' + pct(c.with_ds, c.articles) + '%）</span>';
+    $('m-datasets').textContent = fmt(c.datasets);
+    $('m-ft').innerHTML = fmt(c.ft_read) + '<span class="ref">（' + pct(c.ft_read, c.articles) + '%）</span>';
+    if (c.new_articles) {
+      $('updateline').hidden = false;
+      $('m-new').textContent = fmt(c.new_articles);
+      $('m-newds').textContent = fmt(c.new_with_ds);
+    }
+  }
+  Object.keys(DATA).forEach(take);
+  readHash();
+  setQuery(state.q); $('q').value = state.q; $('q-clear').hidden = !state.q;
+  fillHeader();
+  renderAbout();
+  syncFilters();
+  ensureYears(yearsFor(state.time)).then(function () {
+    $('search-note').hidden = loaded.size >= META.years.length;
+    showTab(state.tab);
+  });
+})();
+</script>
+</body>
+</html>
