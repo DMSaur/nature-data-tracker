@@ -25,8 +25,9 @@
         <integer>40</integer>
     </dict>
 
+    <!-- 电脑睡过 09:40 时，登录唤醒后补跑一次 -->
     <key>RunAtLoad</key>
-    <false/>
+    <true/>
 
     <key>StandardOutPath</key>
     <string>/Users/dimo/.zcode/workspace/default/nature-data-tracker/logs/launchd.out</string>
