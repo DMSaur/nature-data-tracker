@@ -9,6 +9,8 @@
   python3 fetch.py verify             用 OpenAlex 核验候选 DOI
   python3 fetch.py build              只重建页面数据与导出表
   python3 fetch.py status             查看当前库的状态
+  python3 fetch.py intros --limit 100 试运行资源中文介绍（只取资料并估算用量）
+  python3 fetch.py intros --run        实际生成；--preview 只重建预览页 data/intros_preview.html
 """
 
 from __future__ import annotations
@@ -195,6 +197,18 @@ def cmd_translate(args):
     build_mod.build(log)
 
 
+def cmd_intros(args):
+    """为独立资源写中文介绍。默认先试运行（只取资料、估算用量），加 --run 才调用模型。"""
+    from tracker import intros
+    if args.preview:
+        intros.preview(log)
+        return
+    intros.run(log, limit=args.limit, repo=args.repo, workers=args.workers, batch_size=args.batch_size,
+               model=args.model, effort=args.effort, dry_run=not args.run, force=args.force, order=args.order)
+    if args.run:
+        intros.preview(log)
+
+
 def cmd_build(args):
     build_mod.build(log)
 
@@ -240,6 +254,9 @@ def main():
         ("naturepages", cmd_naturepages, [("--limit", int, 50)]),
         ("reverse", cmd_reverse, [("--all", None, None)]),
         ("translate", cmd_translate, [("--limit", int, 0), ("--force", None, None)]),
+        ("intros", cmd_intros, [("--limit", int, 0), ("--repo", str, ""), ("--workers", int, 0), ("--batch-size", int, 10),
+                                ("--model", str, ""), ("--effort", str, "default"), ("--order", str, "most-used"),
+                                ("--run", None, None), ("--force", None, None), ("--preview", None, None)]),
         ("build", cmd_build, []),
         ("status", cmd_status, []),
     ]:

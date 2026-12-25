@@ -148,3 +148,23 @@ com.dimo.naturedatatracker.plist  定时任务配置
 python3 fetch.py translate 会补译全部未升级的标题（包括此前手工修订的标题），--limit 50 可先处理 50 篇，--force 可重新处理已升级译文。每周更新和 build 会自动补译全部尚未处理的标题。已实测用户提供的 /api/anthropic/v1/messages 接口成功。脚本通过 protocol=anthropic 选择该协议，也保留标准 chat/completions 协议支持。
 
 侧栏取消数据类型筛选，类型标签只用于说明。旧网址中的 y 参数不再生效。已匹配到仓库资源按论文数统计，依据 DOI 关联或题名、作者与年份匹配，文件下载权限仍以仓库为准。候选项证据不足，不计入正式资源数。
+
+## 资源中文介绍（GLM）
+
+为每项独立资源写三段中文：是什么、覆盖范围、研究用途。流程与 2026-12 的模型对比相同：读取仓库说明、README、文件清单或数据库编号摘要，配对论文摘要与数据声明，
+再经事实草稿、通俗改写、原文核验三次调用。默认模型 glm-5.3-flash（默认思考），可在 translation.json 加 `"intro_model"` 或用 `--model` 覆盖。
+密钥沿用标题翻译的配置，不进入仓库。
+
+```bash
+python3 fetch.py intros --limit 100                 # 试运行：只取资料并估算用量，不调用模型
+python3 fetch.py intros --run --limit 100           # 实际生成，默认按被引用篇数从多到少
+python3 fetch.py intros --run --limit 100 --order random   # 固定随机序，适合验收
+python3 fetch.py intros --run --repo Zenodo         # 只处理某个仓库
+python3 fetch.py intros --run --effort low          # 低思考，省约一半 tokens，事实错误更多
+python3 fetch.py intros --preview                   # 只重建预览页
+```
+
+结果是 data/intros.json（页面字段）、data/intro_meta.json（每项的资料指纹、模型和累计用量）和 data/intros_preview.html（逐条预览，带标记的排在前面）。
+标记含义：long 超过 220 字；jargon 含术语；review_failed 核验未通过、已按核验意见替换。资料不足的条目 state 为 unresolved、三段留空，不编造。
+事实草稿和原文证据在 cache/intros_facts.json，不发布。失败的批次不记指纹，下次运行自动重试；只处理新资源和资料变化的资源。
+目前没有接入每周更新，也没有显示在页面上。
