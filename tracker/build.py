@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import config
-from . import classify, store
+from . import classify, store, resources, reverse
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -18,11 +18,12 @@ EXPORT_DIR = ROOT / "export"
 
 # 文章记录的列顺序（页面端按序号读取）
 COLS = ["doi", "date", "j", "type", "title", "authors", "n", "abstract", "kw", "disc", "dtype",
-        "oa", "st", "new", "ft", "ds"]
+        "oa", "st", "new", "ft", "ds", "zh", "candidates", "checked"]
 DISC_NAME = {c["id"]: c["name"] for c in config.DISCIPLINES}
 DISC_NAME["other"] = "其他"
 DTYPE_NAME = {c["id"]: c["name"] for c in config.DATA_TYPES}
-DTYPE_NAME["other"] = "其他"
+DTYPE_NAME.update(resources.TYPES)
+DTYPE_NAME["other"] = "未细分"
 
 
 def cls_version() -> str:
@@ -54,7 +55,7 @@ def relabel_datasets(conn, log=print) -> int:
     return n
 
 
-def build(log=print) -> dict:
+def build(log=print, translate_titles=True) -> dict:
     conn = store.connect()
     _ensure_cols(conn)
     relabel_datasets(conn, log)
@@ -83,9 +84,28 @@ def build(log=print) -> dict:
     pending_cls = []
     articles_csv, datasets_csv = [], []
 
+    reverse_map = json.loads(reverse.RESULT.read_text()) if reverse.RESULT.exists() else {}
+    manifest = DATA_DIR / 'files.json'
+    files = json.loads(manifest.read_text()) if manifest.exists() else {}
+    keys = set()
+    cache = DATA_DIR / "titles_zh.json"
+    translations = json.loads(cache.read_text()) if cache.exists() else {}
+    from .translate import fill
+    before = dict(translations)
+    if translate_titles:
+        fill(rows, translations, log)
+    if translations != before:
+        tmp = cache.with_suffix(".tmp")
+        tmp.write_text(json.dumps(translations, ensure_ascii=False, indent=1))
+        tmp.replace(cache)
     for r in rows:
         jcode = "n" if r["journal"] == "nature" else "s"
-        ds = by_article.get(r["doi"], [])
+        ds = resources.prepare(by_article.get(r["doi"], []), counts)
+        lookup = reverse_map.get(r['doi'], {})
+        candidates = reverse.combine(ds,lookup,counts)
+        keys.update(d["key"] for d in ds)
+        zh = translations.get(r["doi"], "")
+        counts["translated"] += bool(zh)
         repos = sorted({d["repo"] for d in ds if d["repo"]})
         if r["cls_v"] == ver and r["disc"] is not None:
             disc = json.loads(r["disc"])
@@ -95,6 +115,7 @@ def build(log=print) -> dict:
                 r["title"] or "", json.loads(r["keywords"] or "[]"), r["abstract"] or "",
                 r["data_statement"] or "", json.loads(r["topics"] or "[]"), repos)
             pending_cls.append((json.dumps(disc, ensure_ascii=False), json.dumps(dtype, ensure_ascii=False), ver, r["doi"]))
+        dtype = resources.tags(r["title"], dtype)
         # "新增"指最近一次有新文章入库的那一轮首次收录、且发表日期在近 45 天内的文章；回填的旧文章不算新增
         is_new = 1 if (latest_adding and r["first_run"] == latest_adding and (r["pub_date"] or "") >= new_cutoff) else 0
         oa = -1 if r["is_oa"] is None else int(r["is_oa"])
@@ -104,7 +125,8 @@ def build(log=print) -> dict:
             r["abstract"] or "", " ; ".join(json.loads(r["keywords"] or "[]")), disc, dtype, oa,
             (r["data_statement"] or "")[:700], is_new,
             (2 if r["enrich_state"] == "noaccess" and not r["has_fulltext"] else int(r["has_fulltext"] or 0)),
-            [[d["repo"], d["label"] or "", d["url"] or "", d["kind"], d["ident"]] for d in ds[:40]],
+            [[d["repo"], d["label"] or "", d["url"] or "", d["kind"], d["ident"], d["key"], d["source"], d["conf"], d.get("match",""), files.get(d["ident"],[])] for d in ds], zh,
+            candidates, lookup.get('stamp',0),
         ]
         y = (r["pub_date"] or "")[:4]
         y = y if y.isdigit() and len(y) == 4 else "0000"
@@ -135,11 +157,11 @@ def build(log=print) -> dict:
         dtype_zh = "、".join(DTYPE_NAME.get(c, c) for c in dtype)
         articles_csv.append([
             r["doi"], jname, r["pub_date"], rec[3], r["title"], rec[5], oa, with_ds, len(ds),
-            "、".join(repos), disc_zh, dtype_zh, (r["data_statement"] or "")[:500], f"https://doi.org/{r['doi']}"])
+            "、".join(repos), disc_zh, dtype_zh, (r["data_statement"] or "")[:500], f"https://doi.org/{r['doi']}", zh])
         for d in ds:
             datasets_csv.append([
                 d["ident"] or "", d["repo"] or "", d["label"] or "", d["url"] or "", d["kind"] or "",
-                r["doi"], jname, r["pub_date"], r["title"], disc_zh, dtype_zh, d["conf"] or "", d["source"] or ""])
+                r["doi"], jname, r["pub_date"], r["title"], disc_zh, dtype_zh, d["conf"] or "", d["source"] or "", d["key"], zh, d.get("match","")])
 
     if pending_cls:
         conn.executemany("UPDATE items SET disc = ?, dtype = ?, cls_v = ? WHERE doi = ?", pending_cls)
@@ -164,6 +186,7 @@ def build(log=print) -> dict:
         if old.stem not in years:
             old.unlink()
 
+    counts["unique"] = len(keys)
     meta = {
         "built_at": store.now(),
         "run_at": (latest_done["finished"] if latest_done and latest_done["finished"] else None) or store.now(),
@@ -177,8 +200,9 @@ def build(log=print) -> dict:
         "disc": [{"id": c["id"], "name": c["name"], "n": disc_counts.get(c["id"], 0)} for c in config.DISCIPLINES]
                 + [{"id": "other", "name": "其他", "n": disc_counts.get("other", 0)}],
         "dtype": [{"id": c["id"], "name": c["name"], "n": dtype_counts.get(c["id"], 0)} for c in config.DATA_TYPES]
-                 + [{"id": "other", "name": "其他", "n": dtype_counts.get("other", 0)}],
-        "repos": [{"name": k, "n": v} for k, v in repo_counts.most_common(60)],
+                 + [{"id": k, "name": v, "n": dtype_counts[k]} for k,v in resources.TYPES.items()]
+                 + [{"id": "other", "name": "未细分", "n": dtype_counts.get("other", 0)}],
+        "repos": [{"name": k, "n": v} for k, v in repo_counts.most_common()],
         "n_repos": len(repo_counts),
     }
     (DATA_DIR / "manifest.js").write_text(
@@ -187,12 +211,12 @@ def build(log=print) -> dict:
     EXPORT_DIR.mkdir(parents=True, exist_ok=True)
     _write_csv(EXPORT_DIR / "articles.csv",
                ["doi", "journal", "date", "type", "title", "authors", "is_oa", "has_dataset", "n_datasets",
-                "repos", "disciplines", "data_types", "data_statement", "url"], articles_csv)
+                "repos", "disciplines", "data_types", "data_statement", "url", "title_zh"], articles_csv)
     _write_csv(EXPORT_DIR / "datasets.csv",
                ["dataset_id", "repo", "dataset_label", "dataset_url", "kind", "article_doi", "journal",
-                "date", "article_title", "disciplines", "data_types", "confidence", "source"], datasets_csv)
-    log(f"  页面数据：{len(years)} 个年份文件，{counts['articles']} 篇文章，{counts['with_ds']} 篇含公开数据集，"
-        f"{counts['datasets']} 个数据集；导出表 {len(articles_csv)} / {len(datasets_csv)} 行")
+                "date", "article_title", "disciplines", "data_types", "confidence", "source", "resource_key", "title_zh", "datacite_match"], datasets_csv)
+    log(f"  页面数据：{len(years)} 个年份文件，{counts['articles']} 篇文章，{counts['with_ds']} 篇有关联资源，"
+        f"{counts['datasets']} 条关联；导出表 {len(articles_csv)} / {len(datasets_csv)} 行")
     return {"articles": counts["articles"], "with_ds": counts["with_ds"], "datasets": counts["datasets"]}
 
 

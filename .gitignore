@@ -8,3 +8,6 @@ __pycache__/
 .env
 .DS_Store
 nohup.out
+
+# Machine-local GLM credential reference
+translation.json

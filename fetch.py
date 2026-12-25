@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import config
 from tracker import build as build_mod
-from tracker import crossref, europepmc, fulltext, naturepage, openalex, refs, store
+from tracker import reverse, crossref, europepmc, fulltext, naturepage, openalex, refs, store
 
 ROOT = Path(__file__).resolve().parent
 LOG_DIR = ROOT / "logs"
@@ -94,7 +94,7 @@ def cmd_weekly(args):
     stats = {}
     log("==== 每周更新开始 ====")
     stats["recent"] = do_recent(conn, run_id, RECENT_DAYS, budget, log)
-    stats["build1"] = build_mod.build(log)
+    stats["build1"] = build_mod.build(log, translate_titles=False)
     if not args.no_history:
         stats["history"] = do_history(conn, run_id, budget, log)
     stats["fulltext"] = run_with_logging("全文", lambda: fulltext.run(conn, run_id, args.limit_fulltext, log))
@@ -103,6 +103,7 @@ def cmd_weekly(args):
         stats["naturepages"] = run_with_logging("nature.com 文章页", lambda: _np.run(conn, run_id, args.limit_naturepages, log))
     if budget is not None:
         stats["verify2"] = run_with_logging("OpenAlex 核验", lambda: openalex.verify_candidates(conn, budget, log))
+    stats["reverse"] = run_with_logging("按标题和 DOI 反查仓库", lambda: reverse.run(log))
     stats["build"] = build_mod.build(log)
     store.end_run(conn, run_id, stats)
     log("==== 每周更新结束 ====")
@@ -178,6 +179,22 @@ def cmd_reextract(args):
     store.end_run(conn, run_id)
 
 
+def cmd_reverse(args):
+    reverse.run(log, args.all)
+    build_mod.build(log)
+
+
+def cmd_translate(args):
+    from tracker import glm_translate
+    rows = list(store.connect().execute("SELECT doi,title FROM items WHERE coalesce(is_retracted,0)=0 AND title IS NOT NULL ORDER BY pub_date DESC"))
+    cache_path = ROOT / 'data' / 'titles_zh.json'
+    cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    glm_translate.fill(rows, cache, log, limit=args.limit, force=args.force)
+    import os
+    os.environ['NDT_SKIP_TRANSLATE']='1'
+    build_mod.build(log)
+
+
 def cmd_build(args):
     build_mod.build(log)
 
@@ -221,6 +238,8 @@ def main():
         ("verify", cmd_verify, [("--budget", int, 300)]),
         ("reextract", cmd_reextract, [("--no-build", None, None)]),
         ("naturepages", cmd_naturepages, [("--limit", int, 50)]),
+        ("reverse", cmd_reverse, [("--all", None, None)]),
+        ("translate", cmd_translate, [("--limit", int, 0), ("--force", None, None)]),
         ("build", cmd_build, []),
         ("status", cmd_status, []),
     ]:
