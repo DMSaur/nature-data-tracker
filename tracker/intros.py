@@ -393,7 +393,8 @@ def run_batch(batch, cfg, key, effort):
     """batch: [(key, material)]。三个阶段顺序执行，返回每项的显示字段、事实与核验结果。"""
     prompts = {s: (PROMPT_DIR / f"{s}.txt").read_text() for s in ("facts", "writing", "review")}
     sid = {f"r{i}": k for i, (k, _) in enumerate(batch)}
-    mat = {f"r{i}": m for i, (_, m) in enumerate(batch)}
+    # prompt 要求按输入 id 逐条返回，每条记录里必须带 id（对比测试时也是这样）
+    mat = {f"r{i}": dict(m, id=f"r{i}") for i, (_, m) in enumerate(batch)}
     usage_total = Counter()
     seconds = 0.0
     facts, written = {}, {}
@@ -450,7 +451,9 @@ def run_batch(batch, cfg, key, effort):
         if not unresolved and not a.get("pass"):
             flags.append("review_failed")
         out[k] = {
-            "label": mat[i]["resource"]["dataset_label"],
+            "label": _label(mat[i]),
+            "repo": mat[i]["resource"]["repo"],
+            "url": mat[i]["resource"]["dataset_url"],
             "intro": "" if unresolved else final["intro"].strip(),
             "coverage": "" if unresolved else final["coverage"].strip(),
             "research": [] if unresolved else [str(x).strip() for x in final["research"]][:2],
@@ -471,6 +474,15 @@ def _atomic(path, value):
     tmp.replace(path)
 
 
+def _label(m):
+    """库里多数资源没有单独存标题，依次用资源标题、仓库说明里的标题、数据库编号代替。"""
+    w = m.get("warehouse") or {}
+    a = m.get("accession") or {}
+    return ((m.get("resource") or {}).get("dataset_label") or w.get("title") or "").strip() or \
+        (f"{m['resource']['repo']} {a.get('accession', '')}".strip() if a.get("accession") else "") or \
+        (m.get("title") or "").strip()
+
+
 def _chars(material):
     kept = {k: v for k, v in material.items() if k not in ("resource", "kind", "related_titles")}
     return len(json.dumps(kept, ensure_ascii=False))
@@ -482,6 +494,15 @@ def run(log=print, limit=0, repo="", workers=None, batch_size=10, model=None, ef
     meta = json.loads(META.read_text()) if META.exists() else {"usage": {}, "resources": {}}
     intros = json.loads(INTROS.read_text()) if INTROS.exists() else {}
     cache = material_cache()
+    relabeled = 0
+    for k, v in intros.items():  # 早期版本没写标题和链接的条目补上
+        if k in cache and (not v.get("label") or not v.get("url")):
+            v["label"] = v.get("label") or _label(cache[k])
+            v.setdefault("repo", cache[k]["resource"]["repo"])
+            v.setdefault("url", cache[k]["resource"]["dataset_url"])
+            relabeled += 1
+    if relabeled:
+        _atomic(INTROS, intros)
     if repo:
         res = [r for r in res if r["repo"] == repo]
     if order == "random":  # 固定种子的随机序，便于分层验收时每次抽到同一批
@@ -503,7 +524,7 @@ def run(log=print, limit=0, repo="", workers=None, batch_size=10, model=None, ef
         started = time.perf_counter()
         got = 0
         errs = Counter()
-        with ThreadPoolExecutor(max_workers=6) as pool:
+        with ThreadPoolExecutor(max_workers=cfg.get("intro_fetch_workers", 10)) as pool:
             for key, m in pool.map(lambda r: (r["key"], gather(r)), fresh):
                 cache[key] = m
                 got += 1
@@ -556,13 +577,14 @@ def run(log=print, limit=0, repo="", workers=None, batch_size=10, model=None, ef
             now = datetime.now().isoformat(timespec="seconds")
             for k, v in out.items():
                 fp = fingerprint(cache[k], model, effort)
-                intros[k] = {name: v[name] for name in ("label", "intro", "coverage", "research", "state", "flags", "issues")}
+                intros[k] = {name: v[name] for name in ("label", "repo", "url", "intro", "coverage", "research", "state", "flags", "issues")}
                 meta["resources"][k] = {"fingerprint": fp, "model": model, "effort": effort, "updated_at": now,
                                         "source_flags": v["_source_flags"]}
                 facts_all[k] = v["_facts"]
                 unresolved += v["state"] == "unresolved"
                 flagged += bool(v["flags"])
-            meta["usage"] = {name: meta["usage"].get(name, 0) + val for name, val in usage.items()}
+            for name, val in usage.items():
+                meta["usage"][name] = meta["usage"].get(name, 0) + val
             meta["usage"]["calls"] = meta["usage"].get("calls", 0) + 3
             meta["usage"]["seconds"] = round(meta["usage"].get("seconds", 0) + seconds, 1)
             n += len(out)
