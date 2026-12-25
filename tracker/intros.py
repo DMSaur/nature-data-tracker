@@ -339,28 +339,58 @@ def _parse(text, ids):
     value = json.loads(text)
     if isinstance(value, list):
         value = {v.pop("id"): v for v in value}
-    if not isinstance(value, dict) or set(value) != set(ids):
-        raise ValueError("返回的 ID 与输入不一致")
-    return value
+    if not isinstance(value, dict):
+        raise ValueError("返回的不是对象")
+    missing = set(ids) - set(value)
+    if missing:
+        raise ValueError(f"缺少 {len(missing)} 条：{sorted(missing)[:3]}")
+    return {i: value[i] for i in ids}
+
+
+def _str_list(x, cap=None):
+    if x is None:
+        return []
+    if isinstance(x, (str, int, float)):
+        x = [x]
+    out = [str(i).strip() for i in (x if isinstance(x, (list, tuple)) else [x]) if i is not None and str(i).strip()]
+    return out[:cap] if cap else out
+
+
+def _opt_str(x, cap=None):
+    if x is None or isinstance(x, (list, tuple, dict)):
+        return None
+    x = str(x).strip()
+    if not x or x.lower() in ("null", "none", "n/a"):
+        return None
+    return x[:cap] if cap else x
 
 
 def _check(stage, value):
-    for v in value.values():
+    """把模型偶发的小偏差就地纠正（字符串当数组、null 当空串等）；只有缺条目或整条不是对象才报错。"""
+    for i, v in value.items():
         if not isinstance(v, dict):
-            raise ValueError("记录不是对象")
+            raise ValueError(f"{i} 不是对象")
         if stage == "facts":
-            ok = (v.get("kind") in ("dataset", "code", "unresolved") and isinstance(v.get("what"), str)
-                  and isinstance(v.get("research_uses"), list) and isinstance(v.get("evidence"), dict)
-                  and isinstance(v.get("review_flags"), list))
+            if v.get("kind") not in ("dataset", "code", "unresolved"):
+                v["kind"] = "unresolved" if str(v.get("kind", "")).lower().startswith(("un", "unknown")) else "dataset"
+            v["what"] = str(v.get("what") or "").strip()
+            v["region"] = _opt_str(v.get("region"), 60)
+            v["period"] = _opt_str(v.get("period"), 80)
+            v["research_uses"] = _str_list(v.get("research_uses"), 2)
+            v["important_detail"] = _opt_str(v.get("important_detail"), 80)
+            if not isinstance(v.get("evidence"), dict):
+                v["evidence"] = {}
+            v["review_flags"] = _str_list(v.get("review_flags"))
         elif stage == "writing":
-            ok = (isinstance(v.get("intro"), str) and isinstance(v.get("coverage"), str)
-                  and isinstance(v.get("research"), list))
+            for name in ("intro", "coverage"):
+                v[name] = "" if isinstance(v.get(name), (list, tuple, dict)) or v.get(name) is None else str(v[name]).strip()
+            v["research"] = _str_list(v.get("research"), 2)
         else:
-            ok = (isinstance(v.get("pass"), bool) and isinstance(v.get("issues"), list)
-                  and isinstance(v.get("replacements", {}), dict)
-                  and set(v.get("replacements", {})) <= set(FIELDS))
-        if not ok:
-            raise ValueError("字段结构不符")
+            v["pass"] = str(v.get("pass", True)).strip().lower() not in ("false", "no", "0", "fail")
+            v["issues"] = _str_list(v.get("issues"))
+            rep = v.get("replacements") if isinstance(v.get("replacements"), dict) else {}
+            v["replacements"] = {k: (_str_list(rep[k], 2) if k == "research" else str(rep[k]).strip())
+                                 for k in rep if k in FIELDS and not isinstance(rep[k], dict)}
 
 
 def call(stage, prompt, payload, ids, cfg, key, effort):

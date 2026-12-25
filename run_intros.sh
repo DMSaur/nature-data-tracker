@@ -8,7 +8,7 @@ LOG="logs/intros-$(date +%Y-%m-%d).log"
 for round in $(seq 1 60); do
   echo "==== 第 $round 轮 $(date '+%F %T') ====" >> "$LOG"
   OUT=$("$PY" -W ignore fetch.py intros --run --limit "$STEP" 2>&1 | tee -a "$LOG")
-  echo "$OUT" | grep -q "0 项待写" && break
+  echo "$OUT" | grep -q "，0 项待写" && break
   echo "$OUT" | grep -q "余额不足\|密钥\|Traceback" && { echo "接口或程序出错，停止" | tee -a "$LOG"; exit 1; }
 done
 echo "==== 全部结束 $(date '+%F %T') ====" | tee -a "$LOG"
