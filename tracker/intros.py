@@ -478,8 +478,7 @@ def run_batch(batch, cfg, key, effort):
             flags.append("long")
         if not unresolved and JARGON.search(json.dumps(final, ensure_ascii=False)):
             flags.append("jargon")
-        if not unresolved and not a.get("pass"):
-            flags.append("review_failed")
+        # 核验未通过时修改稿已经替换进文案，所以不打标记；核验意见存进 meta 备查
         out[k] = {
             "label": _label(mat[i]),
             "repo": mat[i]["resource"]["repo"],
@@ -608,9 +607,9 @@ def run(log=print, limit=0, repo="", workers=None, batch_size=10, model=None, ef
             now = datetime.now().isoformat(timespec="seconds")
             for k, v in out.items():
                 fp = fingerprint(cache[k], model, effort)
-                intros[k] = {name: v[name] for name in ("label", "repo", "url", "intro", "coverage", "research", "state", "flags", "issues")}
+                intros[k] = {name: v[name] for name in ("label", "repo", "url", "intro", "coverage", "research", "state", "flags")}
                 meta["resources"][k] = {"fingerprint": fp, "model": model, "effort": effort, "updated_at": now,
-                                        "source_flags": v["_source_flags"]}
+                                        "source_flags": v["_source_flags"], "review_issues": v["issues"]}
                 facts_all[k] = v["_facts"]
                 unresolved += v["state"] == "unresolved"
                 flagged += bool(v["flags"])
@@ -634,6 +633,8 @@ def run(log=print, limit=0, repo="", workers=None, batch_size=10, model=None, ef
 
 def preview(log=print):
     intros = json.loads(INTROS.read_text()) if INTROS.exists() else {}
+    meta = json.loads(META.read_text()) if META.exists() else {"resources": {}}
+    issues_of = {k: v.get("review_issues") or [] for k, v in meta.get("resources", {}).items()}
     esc = lambda s: html.escape(str(s), quote=True)
     items = sorted(intros.items(), key=lambda kv: (kv[1]["state"] == "done", not kv[1]["flags"]))
     rows = []
@@ -643,10 +644,10 @@ def preview(log=print):
         body = ("<p class='muted'>资料不足，未生成介绍</p>" if v["state"] != "done" else
                 f"<p>{esc(v['intro'])}</p><p><b>覆盖范围</b> {esc(v['coverage']) or '—'}</p>"
                 + (f"<ul>{research}</ul>" if research else ""))
-        issues = "".join(f"<li>{esc(x)}</li>" for x in v["issues"])
+        issues = "".join(f"<li>{esc(x)}</li>" for x in issues_of.get(k, []))
         rows.append(f"<article><header><span class='muted'>{esc(k[:80])}</span> {tags}</header>"
                     f"<h2>{esc(v['label'] or '（无标题）')}</h2>{body}"
-                    + (f"<details><summary>核验意见</summary><ul>{issues}</ul></details>" if issues else "") + "</article>")
+                    + (f"<details><summary>核验意见（修改稿已替换进文案）</summary><ul>{issues}</ul></details>" if issues else "") + "</article>")
     PREVIEW.write_text(
         "<!doctype html><meta charset=utf-8><title>资源中文介绍预览</title>"
         "<style>body{max-width:820px;margin:32px auto;padding:0 16px;font:15px/1.7 system-ui;color:#25313D;background:#F2F1EE}"
@@ -655,6 +656,6 @@ def preview(log=print):
         "ul{margin:4px 0;padding-left:20px}.flag{background:#fdecef;color:#B7004F;font-size:12px;padding:1px 6px;margin-right:4px}"
         "details{font-size:13px;color:#6b6f73}</style>"
         f"<h1>资源中文介绍预览</h1><p class=muted>共 {len(intros)} 项，带标记或未生成的排在前面。标记：long 超过 220 字；"
-        "jargon 含术语；review_failed 核验未通过但已按核验意见替换。</p>" + "".join(rows), encoding="utf-8")
+        "jargon 含术语。核验意见是审核员挑出的问题，对应修改稿已替换进文案，页面上不另作标记。</p>" + "".join(rows), encoding="utf-8")
     log(f"  预览页：{PREVIEW}（{len(intros)} 项）")
     return len(intros)

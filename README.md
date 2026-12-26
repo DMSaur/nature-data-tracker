@@ -165,6 +165,6 @@ python3 fetch.py intros --preview                   # 只重建预览页
 ```
 
 结果是 data/intros.json（页面字段）、data/intro_meta.json（每项的资料指纹、模型和累计用量）和 data/intros_preview.html（逐条预览，带标记的排在前面）。
-标记含义：long 超过 220 字；jargon 含术语；review_failed 核验未通过、已按核验意见替换。资料不足的条目 state 为 unresolved、三段留空，不编造。
+标记含义：long 超过 220 字；jargon 含术语。核验未通过的条目已按核验意见替换，不另作标记，意见存放在 data/intro_meta.json 的 review_issues。资料不足的条目 state 为 unresolved、三段留空，不编造。
 事实草稿和原文证据在 cache/intros_facts.json，不发布。失败的批次不记指纹，下次运行自动重试；只处理新资源和资料变化的资源。
 目前没有接入每周更新，也没有显示在页面上。
