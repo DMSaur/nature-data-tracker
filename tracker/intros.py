@@ -471,7 +471,7 @@ def run_batch(batch, cfg, key, effort):
         a = audit[i] or {}
         for name, val in (a.get("replacements") or {}).items():
             final[name] = val
-        unresolved = f[i].get("kind") == "unresolved"
+        unresolved = f[i].get("kind") == "unresolved" or not str(final["intro"]).strip()
         length = len(final["intro"]) + len(final["coverage"]) + sum(len(x) for x in final["research"])
         flags = []
         if not unresolved and length > 220:
@@ -574,7 +574,8 @@ def run(log=print, limit=0, repo="", workers=None, batch_size=10, model=None, ef
         if r["key"] in cache:
             fp = fingerprint(cache[r["key"]], model, effort)
             done = meta["resources"].get(r["key"], {})
-            if force or done.get("fingerprint") != fp:
+            blank = intros.get(r["key"], {}).get("state") == "done" and not intros[r["key"]]["intro"].strip()
+            if force or blank or done.get("fingerprint") != fp:  # 标为已写但正文为空的也算待写
                 missing.append((r["key"], cache[r["key"]]))
 
     todo = missing if not limit else [x for x in missing if x[0] in {r["key"] for r in todo_res}]
